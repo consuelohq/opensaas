@@ -216,6 +216,8 @@ function buildSteeringSnapshot(input: SteeringSnapshotInput): SteeringSnapshotCa
     '',
     'Use `os.call({tool:"NAME",input:{...},taskSession:"tsk_..."})` or the equivalent host wrapper. Tool name, taskSession/workSession and optional nodeId are top-level call fields, never nested inside input. Scope repo edits to task sessions; use work sessions for ordinary local files. Unknown target nodes fail closed.',
     '',
+    'Once a task or work session exists, carry its session ID into related tool calls whenever the tool supports it and the scope matches the intended operation. Leave bootstrap, unrelated, and genuinely global calls unscoped. Never create or require a session solely for trace attribution, or change the intended execution target.',
+    '',
     ...quickCalls
       .filter((call) => enabled.has(call.tool)
         && (call.tool !== 'batch' || enabled.has('tools.search')))

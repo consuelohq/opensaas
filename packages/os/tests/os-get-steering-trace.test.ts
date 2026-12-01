@@ -61,6 +61,17 @@ afterEach(() => {
 });
 
 describe('OS steering execution recording', () => {
+  it('includes the exact approved session attribution guidance once', () => {
+    const home = makeHome();
+    const { steering } = runOsSnippet<{ steering: string }>(home, `
+      const { getSteering } = await import('./scripts/os.ts');
+      process.stdout.write(JSON.stringify({ steering: getSteering() }));
+    `);
+    const approved = 'Once a task or work session exists, carry its session ID into related tool calls whenever the tool supports it and the scope matches the intended operation. Leave bootstrap, unrelated, and genuinely global calls unscoped. Never create or require a session solely for trace attribution, or change the intended execution target.';
+    expect(steering.split(approved)).toHaveLength(2);
+    expect(steering).toContain('Scope repo edits to task sessions; use work sessions for ordinary local files. Unknown target nodes fail closed.');
+  });
+
   it('projects authoritative installed workspace and node identity instead of stale env identity', () => {
     const home = makeHome();
     fs.writeFileSync(path.join(home, 'config.json'), `${JSON.stringify({
