@@ -15,7 +15,9 @@ import {
   dedupeTraceRows,
   isBatchChild,
   number,
-  sessionDisplayName,
+  sessionPresentation,
+  formatSessionIdentity,
+  type SessionPresentation,
   setTraceNodeDisplayNames,
   stableTraceKey,
   traceParentKey,
@@ -954,8 +956,9 @@ function appendRootCells(button: HTMLElement, row: TraceRecord): void {
   appendCell(
     button,
     'trxBranch',
-    stripTaskPrefix(sessionDisplayName(row)),
+    '',
     (cell) => {
+      appendSessionLabel(cell, sessionPresentation(row));
       setTraceTooltip(cell, branch);
       applySessionColor(cell, branch);
       cell.dataset.traceSessionFilter = branch;
@@ -1018,8 +1021,9 @@ function appendChildCells(
   appendCell(
     button,
     'trxBranch',
-    stripTaskPrefix(sessionDisplayName(parent)),
+    '',
     (cell) => {
+      appendSessionLabel(cell, sessionPresentation(parent));
       setTraceTooltip(cell, branch);
       applySessionColor(cell, branch);
       cell.dataset.traceSessionFilter = branch;
@@ -1131,7 +1135,7 @@ function syncActiveSessionChip(): void {
   const active = filters.branches.size === 1 ? [...filters.branches][0] : '';
   chip.hidden = !active || active === NO_FILTER_MATCH;
   if (!chip.hidden) {
-    chip.textContent = '×  ' + stripTaskPrefix(active);
+    chip.textContent = '×  ' + sessionLabelText(formatSessionIdentity(active));
     chip.setAttribute('aria-label', 'Clear session filter: ' + active);
     chip.title = 'Show all sessions';
   }
@@ -1170,7 +1174,7 @@ function createFilterSection(
   section.append(heading);
   const query = filterSearch.trim().toLowerCase();
   const matching = query
-    ? facets.filter((facet) => facet.value.toLowerCase().includes(query))
+    ? facets.filter((facet) => facet.value.toLowerCase().includes(query) || (kind === 'branches' && sessionLabelText(formatSessionIdentity(facet.value)).toLowerCase().includes(query)))
     : facets;
   const expanded = expandedFilterKinds.has(kind) || Boolean(query);
   const visible = expanded ? matching : matching.slice(0, FILTER_PREVIEW_COUNT);
@@ -1189,7 +1193,10 @@ function createFilterSection(
     checkbox.checked = allSelected || selected.has(facet.value);
     checkbox.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.textContent = facet.value;
+    if (kind === 'branches') {
+      appendSessionLabel(label, formatSessionIdentity(facet.value));
+      label.title = facet.value;
+    } else label.textContent = facet.value;
     const count = document.createElement('small');
     count.textContent = String(facet.count);
     const only = document.createElement('button');
@@ -1296,8 +1303,21 @@ function itemTraceId(row: TraceRecord): string {
   return clean(row.traceId ?? row.trace ?? stableTraceKey(row));
 }
 
-function stripTaskPrefix(value: string): string {
-  return value.replace(/^task\//, '');
+function sessionLabelText(label: SessionPresentation): string {
+  return label.stream ? `${label.stream} · ${label.title}` : label.title;
+}
+
+function appendSessionLabel(cell: HTMLElement, label: SessionPresentation): void {
+  if (label.stream) {
+    const stream = document.createElement('span');
+    stream.className = 'trxSessionStream';
+    stream.textContent = `${label.stream} · `;
+    cell.append(stream);
+  }
+  const title = document.createElement('span');
+  title.className = 'trxSessionTitle';
+  title.textContent = label.title;
+  cell.append(title);
 }
 
 function applySessionColor(element: HTMLElement, value: string): void {
