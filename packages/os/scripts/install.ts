@@ -63,6 +63,8 @@ import type {
   InstallStage,
 } from './lib/install-telemetry-contract';
 import { resolveLocalOsPortOverride } from './server/env';
+import { detectLocalDeviceDisplayName } from './lib/local-node-display-name';
+import { isGenericNodeName } from './lib/node-display-names';
 type ArtifactMode = 'local';
 type SkillName = string;
 type InstallerProgressStep =
@@ -963,7 +965,9 @@ export async function attemptWorkspaceDeviceLogin(
       clientId: DEVICE_LOGIN_CLIENT_ID,
       scope: DEVICE_LOGIN_SCOPE,
       nodeId: localNodeIdentity?.nodeId,
-      nodeName: localNodeIdentity?.nodeName,
+      nodeName: localNodeIdentity?.nodeName && !isGenericNodeName(localNodeIdentity.nodeName)
+        ? localNodeIdentity.nodeName
+        : detectLocalDeviceDisplayName(),
     });
     if (liveDeviceCode.status !== 'started') {
       input.diagnostics.recordHttp('device.code', 503, liveDeviceCode.status);

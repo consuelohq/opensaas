@@ -1574,6 +1574,8 @@ describe('workspace node management and presence', () => {
     let nowMs = baseNow;
     const store = createMemoryDeviceGrantStore();
     const { memberKey } = await seedWorkspace(store);
+    const member = await store.byWorkspaceNode(accountId, 'node-member');
+    await store.putWorkspaceNode({ ...member!, nodeName: 'local', displayName: 'local' });
     const home = await store.byWorkspaceNode(accountId, 'node-home');
     expect(home).toBeDefined();
     await store.putWorkspaceNode({
@@ -1597,6 +1599,8 @@ describe('workspace node management and presence', () => {
       timestamp: nowMs,
       nonce: 'heartbeat-nonce-0001',
       connectorStatus: 'connected',
+      platform: 'darwin',
+      deviceDisplayName: 'MacBook Air',
       capabilities: ['mcp', 'tools'],
       agents: ['opencode', 'codex', 'codex'],
     });
@@ -1635,7 +1639,7 @@ describe('workspace node management and presence', () => {
         defaultNodeId: 'node-home',
         nodes: [
           { nodeId: 'node-home', presence: 'offline' },
-          { nodeId: 'node-member', presence: 'online' },
+          { nodeId: 'node-member', presence: 'online', displayName: 'MacBook Air' },
         ],
       },
     });
@@ -1646,6 +1650,8 @@ describe('workspace node management and presence', () => {
       (await store.byWorkspaceNode(accountId, 'node-member'))?.agents,
     ).toEqual(['codex', 'opencode']);
     await expect(store.byWorkspaceNode(accountId, 'node-member')).resolves.toMatchObject({
+      nodeName: 'local',
+      displayName: 'MacBook Air',
       osVersion: undefined,
       bundleId: undefined,
       mcpProtocolVersion: undefined,

@@ -1,7 +1,20 @@
 import { readRecordedTraceUsage } from '../trace-token-usage';
 import { resolveTraceSessionIdentity } from '../trace-session-identity';
+import { isGenericNodeName } from '../node-display-names';
 
 export type TraceRecord = Record<string, unknown>;
+const traceNodeDisplayNames = new Map<string, string>();
+
+export function setTraceNodeDisplayNames(nodes: unknown): void {
+  if (!Array.isArray(nodes)) return;
+  traceNodeDisplayNames.clear();
+  for (const node of nodes) {
+    const record = asRecord(node);
+    const id = clean(record?.nodeId);
+    const name = clean(record?.displayName);
+    if (id && name && name !== id && !isGenericNodeName(name)) traceNodeDisplayNames.set(id, name);
+  }
+}
 
 export type TraceChildRecord = TraceRecord & {
   __traceSelectionKey: string;
@@ -123,14 +136,17 @@ export function traceNodeId(row: TraceRecord | null | undefined): string {
 export function traceNodeLabel(row: TraceRecord | null | undefined): string {
   if (!row) return '';
   const metadata = asRecord(row.metadata);
-  return (
-    clean(
+  const id = traceNodeId(row);
+  const registeredName = traceNodeDisplayNames.get(id);
+  if (registeredName) return registeredName;
+  const recordedName = clean(
       row.resolvedNodeName ??
         row.nodeName ??
         metadata?.resolvedNodeName ??
         metadata?.nodeName,
-    ) || traceNodeId(row)
   );
+  if (recordedName && recordedName !== id && !isGenericNodeName(recordedName)) return recordedName;
+  return id ? 'Unknown node' : '';
 }
 
 export function traceRouteSource(row: TraceRecord | null | undefined): string {

@@ -2,7 +2,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright';
 import { expect, it } from 'vitest';
 import { buildObservabilityTracesSite } from '../scripts/lib/observability-traces-site';
-const browserTest = existsSync(chromium.executablePath()) ? it : it.skip;
+const executablePath = process.env.CONSUELO_TEST_CHROMIUM_EXECUTABLE;
+const browserTest = existsSync(executablePath || chromium.executablePath()) ? it : it.skip;
 const rows = [
   {
     id: 'success',
@@ -71,6 +72,8 @@ async function fixture(page: Page) {
     const path = new URL(route.request().url()).pathname;
     if (path === '/traces')
       return route.fulfill({ contentType: 'text/html', body: html });
+    if (path === '/gateway/nodes/snapshot')
+      return route.fulfill({ json: { nodes: [{ nodeId: 'node_local', displayName: 'Mac mini' }] } });
     if (path === '/gateway/traces/recent')
       return route.fulfill({
         json: {
@@ -89,6 +92,7 @@ async function fixture(page: Page) {
     waitUntil: 'domcontentloaded',
   });
   await page.locator('.trxRow[data-trace-key="success"]').waitFor();
+  await page.locator('.trxRow[data-trace-key="success"] .trxNodeName').filter({ hasText: 'Mac mini' }).waitFor();
 }
 for (const colorScheme of ['dark', 'light'] as const)
   browserTest(
@@ -96,7 +100,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       colorScheme +
       ' table borderless and aligned through Cost, with field-wide feedback',
     async () => {
-      const browser = await chromium.launch({ headless: true });
+      const browser = await chromium.launch({ headless: true, executablePath });
       try {
         const page = await browser.newPage({
           viewport: { width: 2560, height: 1200 },
@@ -104,6 +108,9 @@ for (const colorScheme of ['dark', 'light'] as const)
         });
         await fixture(page);
         const row = page.locator('.trxRow[data-trace-key="success"]');
+        expect(await row.locator('.trxNode').textContent()).toBe('Mac mini');
+        expect(await row.locator('.trxNodeRoute').count()).toBe(0);
+        expect(await row.locator('.trxNode').getAttribute('data-trace-tooltip')).toContain('node_local');
         const geometry = await page.evaluate(() => {
           const head = document.querySelector('.trxHead')!,
             table = document.querySelector('.trxTable')!,
@@ -206,7 +213,7 @@ for (const colorScheme of ['dark', 'light'] as const)
 browserTest(
   'joins the table to a draggable inspector edge and separates content with headings instead of dividers',
   async () => {
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, executablePath });
     try {
       const page = await browser.newPage({
         viewport: { width: 1600, height: 1000 },

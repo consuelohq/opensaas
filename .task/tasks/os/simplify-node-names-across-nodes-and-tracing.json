@@ -1,0 +1,16 @@
+{
+  "area": "os",
+  "stream": "stream/os",
+  "taskBranch": "task/os/simplify-node-names-across-nodes-and-tracing",
+  "baseBranch": "stream/os",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2827,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2827",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-simplify-node-names-across-nodes-and-tracing",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_d42dcf9e819e",
+  "tmuxSession": "opensaas-os-simplify-node-names-across-nodes-and-tracing-d42dcf9e",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-simplify-node-names-across-nodes-and-tracing/.task/session.json",
+  "createdAt": "2026-12-01T01:21:49.181Z"
+}

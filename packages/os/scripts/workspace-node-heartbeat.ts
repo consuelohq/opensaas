@@ -17,6 +17,7 @@ import {
   type WorkspaceNodeHeartbeatRuntimeStatus,
 } from './lib/workspace-node-heartbeat-client';
 import { MODERN_MCP_PROTOCOL_VERSION } from './lib/mcp-protocol';
+import { detectLocalDeviceDisplayName } from './lib/local-node-display-name';
 import { RUNTIME_BUNDLE_MANIFEST_PATH } from './lib/distribution/runtime-bundle';
 import { resolveLifecyclePaths } from './lib/lifecycle/paths';
 import { reconcileGatewayWorkspaceEdgeProxyAuth } from './lib/security-gateway';
@@ -35,6 +36,7 @@ type CachedHeartbeatEdgeAuth = {
 
 const CONNECTOR_HEALTH_TIMEOUT_MS = 5_000;
 const MCP_READINESS_TIMEOUT_MS = 5_000;
+let cachedDeviceDisplayName: string | undefined;
 
 function parseConfigPath(args: string[]): string {
   const index = args.indexOf('--config');
@@ -76,6 +78,10 @@ export function heartbeatRuntimeStatus(input: {
   const status: WorkspaceNodeHeartbeatRuntimeStatus = {
     mcpProtocolVersion: MODERN_MCP_PROTOCOL_VERSION,
   };
+  if (process.platform === 'darwin') {
+    cachedDeviceDisplayName ??= detectLocalDeviceDisplayName();
+    status.deviceDisplayName = cachedDeviceDisplayName;
+  }
   try {
     const paths = resolveLifecyclePaths(resolveOsHome(input.configPath, input.config));
     const manifest = JSON.parse(
