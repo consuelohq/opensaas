@@ -108,6 +108,11 @@ for (const colorScheme of ['dark', 'light'] as const)
         });
         await fixture(page);
         const row = page.locator('.trxRow[data-trace-key="success"]');
+        const session = row.locator('.trxBranch');
+        expect(await session.locator('.trxSessionStream').textContent()).toBe('Trace Site Makeover · ');
+        expect(await session.locator('.trxSessionTitle').textContent()).toBe('Current');
+        expect(await session.getAttribute('data-trace-session-filter')).toBe('task/trace-site-makeover/current');
+        expect(await session.getAttribute('data-trace-tooltip')).toContain('task/trace-site-makeover/current');
         expect(await row.locator('.trxNode').textContent()).toBe('Mac mini');
         expect(await row.locator('.trxNodeRoute').count()).toBe(0);
         expect(await row.locator('.trxNode').getAttribute('data-trace-tooltip')).toContain('node_local');
