@@ -1,0 +1,16 @@
+{
+  "area": "os-steering-attribution",
+  "stream": "stream/os-steering-attribution",
+  "taskBranch": "task/os-steering-attribution/preserve-optional-session-attribution-in-steering",
+  "baseBranch": "stream/os-steering-attribution",
+  "sourceBranch": "stream/os-steering-attribution",
+  "startFrom": "stream",
+  "prNumber": 2831,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2831",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-steering-attribution-preserve-optional-session-attribution-in-steering",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_ee884fcd9ec6",
+  "tmuxSession": "opensaas-os-steering-attribution-preserve-optional-session-attribution-in-steerin-ee884fcd",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-steering-attribution-preserve-optional-session-attribution-in-steering/.task/session.json",
+  "createdAt": "2026-12-01T15:03:37.837Z"
+}
