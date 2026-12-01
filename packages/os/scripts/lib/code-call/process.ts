@@ -1,10 +1,9 @@
-import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { Effect } from 'effect';
 
-import { PROCESS_TERMINATION_GRACE_MS, registerProcessTreeCleanup, shouldUseDetachedProcessGroup, terminateProcessTree } from '../facade/process-tree';
+import { runHostProcess } from '../facade/host-process';
 import { resolveConsueloHomeLayout } from '../consuelo-home';
 
 export type RunResult = {
@@ -64,11 +63,7 @@ function canonicalPath(value: string): string {
   );
 }
 
-function errorMessage(error: NodeJS.ErrnoException): string {
-  return error.message || String(error);
-}
-
-export const runRuntimeEffect = (command: string, args: string[], options: RunRuntimeOptions) => Effect.promise<RunResult>(() => new Promise((resolve) => {
+export const runRuntimeEffect = (command: string, args: string[], options: RunRuntimeOptions) => Effect.promise<RunResult>(() => {
   let spawnCommand = command;
   let spawnArgs = args;
   let spawnEnv = options.env;
@@ -79,7 +74,7 @@ export const runRuntimeEffect = (command: string, args: string[], options: RunRu
       || !options.writeBoundaryRoot
       || !options.scratchRoot
     ) {
-      resolve({
+      return Promise.resolve({
         stdout: '',
         stderr: 'edit containment is unavailable on this node',
         exitCode: 1,
@@ -87,7 +82,6 @@ export const runRuntimeEffect = (command: string, args: string[], options: RunRu
         runtimeMissing: false,
         containmentUnavailable: true,
       });
-      return;
     }
 
     const writeBoundaryRoot = canonicalPath(options.writeBoundaryRoot);
@@ -129,85 +123,17 @@ export const runRuntimeEffect = (command: string, args: string[], options: RunRu
     };
   }
 
-  const child = spawn(spawnCommand, spawnArgs, {
+  return runHostProcess(spawnCommand, spawnArgs, {
     cwd: options.cwd,
-    detached: shouldUseDetachedProcessGroup(),
     env: spawnEnv,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  let stdout = '';
-  let stderr = '';
-  let settled = false;
-  let timedOut = false;
-  let stdinFailure: string | null = null;
-  let killTimer: NodeJS.Timeout | null = null;
-  const cleanupProcessTree = registerProcessTreeCleanup(child);
-
-  const finish = (result: RunResult): void => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timer);
-    if (killTimer) clearTimeout(killTimer);
-    cleanupProcessTree();
-    resolve(result);
-  };
-
-  const timer = setTimeout(() => {
-    timedOut = true;
-    terminateProcessTree(child, 'SIGTERM');
-    killTimer = setTimeout(() => {
-      terminateProcessTree(child, 'SIGKILL');
-    }, PROCESS_TERMINATION_GRACE_MS);
-  }, options.timeoutMs);
-
-  child.stdout.setEncoding('utf8');
-  child.stderr.setEncoding('utf8');
-  child.stdin.on('error', (error: NodeJS.ErrnoException) => {
-    if (error.code === 'EPIPE' || error.code === 'ERR_STREAM_DESTROYED' || settled) return;
-    stdinFailure = errorMessage(error);
-    stderr += `${stderr ? '\n' : ''}${stdinFailure}`;
-    clearTimeout(timer);
-    terminateProcessTree(child, 'SIGTERM');
-    if (!killTimer) {
-      killTimer = setTimeout(() => {
-        terminateProcessTree(child, 'SIGKILL');
-      }, PROCESS_TERMINATION_GRACE_MS);
-      killTimer.unref?.();
-    }
-  });
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
-  child.on('error', (error: NodeJS.ErrnoException) => {
-    finish({
-      stdout,
-      stderr: stderr || errorMessage(error),
-      exitCode: 1,
-      timedOut: false,
-      runtimeMissing: error.code === 'ENOENT',
-      containmentUnavailable: false,
-    });
-  });
-  child.on('close', (code) => {
-    finish({
-      stdout,
-      stderr,
-      exitCode: timedOut || stdinFailure ? 1 : code ?? 0,
-      timedOut,
-      runtimeMissing: false,
-      containmentUnavailable: false,
-    });
-  });
-  const stdinEndError = Effect.runSync(
-    Effect.try({
-      try: () => {
-        child.stdin.end(options.stdin || '');
-        return null;
-      },
-      catch: (error) => error as NodeJS.ErrnoException,
-    }).pipe(Effect.catchAll((error) => Effect.succeed(error))),
-  );
-  if (stdinEndError) {
-    const code = stdinEndError.code;
-    if (code !== 'EPIPE' && code !== 'ERR_STREAM_DESTROYED') throw stdinEndError;
-  }
-}));
+    stdin: options.stdin,
+    timeoutMs: options.timeoutMs,
+  }).then((run) => ({
+    stdout: run.stdout.text,
+    stderr: run.stderr.text,
+    exitCode: run.exitCode,
+    timedOut: run.timedOut,
+    runtimeMissing: run.runtimeMissing,
+    containmentUnavailable: false,
+  }));
+});

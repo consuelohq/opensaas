@@ -8,23 +8,8 @@ export const toolHandlers = [
       "subcommand": "exec",
       "branchMode": "none",
       "jsonFlag": "--json",
-      "arguments": [
-        {
-          "source": "command",
-          "kind": "value",
-          "required": true
-        },
-        {
-          "source": "cwd",
-          "flag": "--cwd",
-          "kind": "value"
-        },
-        {
-          "source": "timeout",
-          "flag": "--timeout",
-          "kind": "value"
-        }
-      ]
+      "internal": "mac.call",
+      "arguments": []
     }
   },
   {
@@ -34,23 +19,8 @@ export const toolHandlers = [
       "subcommand": "exec",
       "branchMode": "none",
       "jsonFlag": "--json",
-      "arguments": [
-        {
-          "source": "command",
-          "kind": "value",
-          "required": true
-        },
-        {
-          "source": "cwd",
-          "flag": "--cwd",
-          "kind": "value"
-        },
-        {
-          "source": "timeout",
-          "flag": "--timeout",
-          "kind": "value"
-        }
-      ]
+      "internal": "mac.call",
+      "arguments": []
     }
   },
   {

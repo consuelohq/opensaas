@@ -489,6 +489,10 @@
       "status": "same",
       "reason": "Byte-identical in packages/workspace and packages/os; keep monitored so later drift becomes visible."
     },
+    "scripts/lib/facade/execution-output.ts": {
+      "status": "os-only-intentional",
+      "reason": "OS-owned shared output primitives provide bounded Mac Call capture and Code Call envelope truncation without adding a legacy workspace runtime dependency."
+    },
     "scripts/lib/facade/executor.ts": {
       "status": "changed-needs-review",
       "reason": "Same relative path exists in both script trees with content drift; a later PR must review before syncing or porting."
@@ -496,6 +500,10 @@
     "scripts/lib/facade/logger.ts": {
       "status": "changed-needs-review",
       "reason": "Same relative path exists in both script trees with content drift; a later PR must review before syncing or porting."
+    },
+    "scripts/lib/facade/host-process.ts": {
+      "status": "os-only-intentional",
+      "reason": "OS-owned policy-neutral subprocess runner shared by Code Call and Mac Call; the legacy workspace script tree retains its independent runtime."
     },
     "scripts/lib/facade/process-tree.ts": {
       "status": "os-only-intentional",
@@ -740,6 +748,10 @@
     "scripts/lib/macos-supervised-heartbeat.ts": {
       "status": "os-only-intentional",
       "reason": "OS-owned macOS heartbeat ownership boundary keeps the signed workspace heartbeat inside the supervised runtime and intentionally has no workspace counterpart."
+    },
+    "scripts/lib/mac-call/runtime.ts": {
+      "status": "os-only-intentional",
+      "reason": "OS-owned authorized host execution runtime intentionally separate from Code Call session containment and legacy workspace CLI execution."
     },
     "scripts/lib/macos-supervised-sidecars.ts": {
       "status": "os-only-intentional",
@@ -1620,8 +1632,8 @@
       "reason": "OS-owned operator sign-in ceremony; node-local token handling with no workspace script counterpart."
     },
     "scripts/mac.js": {
-      "status": "same",
-      "reason": "Byte-identical in packages/workspace and packages/os; keep monitored so later drift becomes visible."
+      "status": "changed-needs-review",
+      "reason": "OS Mac CLI now delegates execution to the independent typed host runtime while preserving legacy positional commands; workspace copy remains independent."
     },
     "scripts/managed-cloud-node-enroll.ts": {
       "status": "os-only-needs-review",

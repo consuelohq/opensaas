@@ -1408,9 +1408,23 @@ export const EditFlowInput = z.object({
 export const MacExecInput = z.object({
   ...requestFields,
   ...dryRunField,
-  command: z.string().min(1),
+  command: optionalString,
+  executable: optionalString,
+  args: z.array(z.string()).optional(),
+  scriptFile: optionalString,
+  stdin: z.string().optional(),
+  stdinFile: optionalString,
   cwd: optionalString,
-  timeout: z.number().int().positive().optional(),
+  timeout: z.number().int().positive().max(2_147_483_647).optional(),
+  maxResultChars: z.number().int().min(1).max(200_000).optional(),
+  fallbackReason: z.string().min(1).max(1000).optional(),
+  relatedTaskSession: z.string().regex(/^tsk_[A-Za-z0-9_-]{1,150}$/).optional(),
+}).refine(input => [input.command, input.executable, input.scriptFile].filter(Boolean).length === 1, {
+  message: 'provide exactly one of command, executable or scriptFile',
+}).refine(input => !(input.command && input.args !== undefined), {
+  message: 'args require executable or scriptFile',
+}).refine(input => !(input.stdin !== undefined && input.stdinFile), {
+  message: 'provide at most one of stdin or stdinFile',
 });
 
 export const MacReadInput = z.object({
@@ -1794,7 +1808,7 @@ export const schemaTypeSignatures: Record<string, string> = {
   ServerInput: '{ action: "status" | "consuelo-reload" | "reload" | "restart" | "stop" | "start" | "logs"; dryRun?: boolean; requestId?: string; taskSession?: string }',
   CheckFilesInput: '{ branch?: string; files: string[]; stopOnFirstError?: boolean; requestId?: string; taskSession?: string }',
   EditFlowInput: '{ branch?: string; searchPattern: string; searchPaths: string[]; from: number; to: number; contentFile: string; dryRun?: boolean; requestId?: string; taskSession?: string }',
-  MacExecInput: '{ command: string; cwd?: string; timeout?: number; dryRun?: boolean; requestId?: string; taskSession?: string }',
+  MacExecInput: '{ command?: string; executable?: string; args?: string[]; scriptFile?: string; stdin?: string; stdinFile?: string; cwd?: string; timeout?: number; maxResultChars?: number; fallbackReason?: string; relatedTaskSession?: string; dryRun?: boolean; requestId?: string; taskSession?: string }',
   MacReadInput: '{ path: string; requestId?: string; taskSession?: string }',
   MacWriteInput: '{ path: string; content?: string; contentFile?: string; dryRun?: boolean; requestId?: string; taskSession?: string }',
   MacSearchInput: '{ pattern: string; path?: string; include?: string; requestId?: string; taskSession?: string }',
@@ -1806,6 +1820,7 @@ export const schemaTypeSignatures: Record<string, string> = {
 
 export const outputTypeSignatures: Record<string, string> = {
   RawOutput: '{ raw?: string; [key: string]: unknown } | null',
+  MacCallOutput: '{ stdout: string; stderr: string; cwd: string; executionMode: "shell" | "argv" | "script"; stdoutChars: number; stderrChars: number; truncated: boolean; stdoutLogPath?: string; stderrLogPath?: string; stdoutLogTruncated?: boolean; stderrLogTruncated?: boolean; stdoutLogError?: string; stderrLogError?: string; failureKind?: "exit" | "signal" | "timeout" | "runtime_missing" | "spawn" | "stdin" | "invalid_cwd" | "input_file"; signal?: string; fallbackReason?: string; relatedTaskSession?: string } | { command: string; resolvedArgs: Record<string, unknown> } | null',
   MediaScreenshotResult: '{ schema: \"media.screenshot-result.v1\"; ok: true; id: string; source: { path: string }; output: { path: string; width: number; height: number; format: \"png\"; fileSizeBytes: number }; template: { theme: \"dark\" | \"light\"; accent: string; background: string; padding: number; fit: \"contain\" | \"cover\"; pattern: \"grid\" | \"lines\" | \"none\" }; toolVersions: Record<string, string>; deterministic: true }',
   BatchOutput: '{ results: Array<ToolResult<unknown>>; completed: number }',
   FsReadOutput: '({ type: "text-full"; path: string; mime: string; encoding: "utf8"; sizeBytes: number; lines: number; content: string } | { type: "text-page"; path: string; mime: string; encoding: "utf8"; offset: number; limit: number; content: string; truncated: boolean; next?: number; totalLines?: number } | { type: "binary"; path: string; mime?: string; sizeBytes: number; message: string } | { type: "media"; path: string; mime: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; sizeBytes: number; encoding: "base64"; content: string }) | { type: "error"; code: string; path?: string; message: string } | { results: Array<{ path: string; ok: true; page: ({ type: "text-full"; path: string; mime: string; encoding: "utf8"; sizeBytes: number; lines: number; content: string } | { type: "text-page"; path: string; mime: string; encoding: "utf8"; offset: number; limit: number; content: string; truncated: boolean; next?: number; totalLines?: number } | { type: "binary"; path: string; mime?: string; sizeBytes: number; message: string } | { type: "media"; path: string; mime: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; sizeBytes: number; encoding: "base64"; content: string }) } | { path: string; ok: false; error: { type: "error"; code: string; path?: string; message: string } }> }',

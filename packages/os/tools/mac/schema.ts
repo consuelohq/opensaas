@@ -23,7 +23,7 @@ export const toolSchemas = [
         "mac",
         "call"
       ],
-      "description": "emergency host escape hatch for non-repo Mac commands or recovery when task worktree routing is broken. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+      "description": "emergency host escape hatch for authorized non-repo Mac shell commands, executable/args, scriptFile or recovery from broken task routing. Supports stdin/stdinFile, bounded output, private logs and optional fallback attribution. Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation.",
       "category": "mac",
       "underlying": "workspace mac.call",
       "capabilities": {
@@ -34,7 +34,7 @@ export const toolSchemas = [
       },
       "defaultTimeout": 300000,
       "inputSchema": "MacExecInput",
-      "outputSchema": "RawOutput",
+      "outputSchema": "MacCallOutput",
       "exampleInput": {
         "command": "sw_vers",
         "dryRun": true
@@ -64,7 +64,7 @@ export const toolSchemas = [
         "mac",
         "exec"
       ],
-      "description": "legacy alias for mac.call; emergency host escape hatch only. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+      "description": "legacy alias for mac.call; emergency host escape hatch only. Use code.call with taskSession for repo-scoped execution and validation.",
       "category": "mac",
       "underlying": "workspace mac.exec",
       "capabilities": {
@@ -75,7 +75,7 @@ export const toolSchemas = [
       },
       "defaultTimeout": 300000,
       "inputSchema": "MacExecInput",
-      "outputSchema": "RawOutput",
+      "outputSchema": "MacCallOutput",
       "exampleInput": {
         "command": "sw_vers",
         "dryRun": true

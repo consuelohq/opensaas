@@ -1,0 +1,16 @@
+{
+  "area": "os",
+  "stream": "stream/os",
+  "taskBranch": "task/os/host-execution-modernization",
+  "baseBranch": "stream/os",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2837,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2837",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-host-execution-modernization",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_3782c2de1d3d",
+  "tmuxSession": "opensaas-os-host-execution-modernization-3782c2de",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-host-execution-modernization/.task/session.json",
+  "createdAt": "2026-12-01T19:46:36.694Z"
+}
