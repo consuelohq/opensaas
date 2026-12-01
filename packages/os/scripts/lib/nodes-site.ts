@@ -170,7 +170,7 @@ export function nodesClientScript(): string {
       const release = (node.osVersion || 'Unknown') + ' · ' + (node.channel || 'standard');
       const search = [node.displayName, node.nodeId, node.platform, node.channel, node.osVersion, node.readiness, node.compatibility, role, node.presence].join(' ').toLowerCase();
       return '<div class="node-row" role="row" data-node-search="' + escapeHtml(search) + '">' +
-        '<div class="node-name" role="cell"><strong>' + escapeHtml(node.displayName || node.nodeId) + '</strong><code>' + escapeHtml(node.nodeId) + '</code></div>' +
+        '<div class="node-name" role="cell"><strong title="' + escapeHtml(node.nodeId) + '">' + escapeHtml(node.displayName || 'Unknown node') + '</strong></div>' +
         '<span class="node-role" role="cell">' + escapeHtml(role) + '</span>' +
         '<span class="node-meta-text" role="cell">' + escapeHtml(prettyPlatform(node.platform)) + '</span>' +
         '<span class="node-release" role="cell">' + escapeHtml(release) + '</span>' +
@@ -185,11 +185,10 @@ export function nodesClientScript(): string {
     function filterNodes() { const query = byId('node-search') instanceof HTMLInputElement ? byId('node-search').value.trim().toLowerCase() : ''; document.querySelectorAll('[data-node-search]').forEach((row) => { if (row instanceof HTMLElement) row.hidden = Boolean(query) && !(row.getAttribute('data-node-search') || '').includes(query); }); }
     function renderNodes(snapshot) {
       currentNodeSnapshot = snapshot;
-      currentNodes = Array.isArray(snapshot.nodes) ? snapshot.nodes : [];
+      currentNodes = Array.isArray(snapshot.nodes) ? snapshot.nodes.filter((node) => node.state !== 'revoked') : [];
       const rows = byId('node-rows');
       if (rows) rows.innerHTML = currentNodes.length ? currentNodes.map(nodeRow).join('') : '<div class="node-empty"><strong>No nodes yet</strong><span class="muted">Add a cloud node when you want Consuelo running without a local computer.</span></div>';
-      const presence = snapshot.presence || {};
-      setText('node-summary', currentNodes.length + (currentNodes.length === 1 ? ' node' : ' nodes') + ' · ' + String(presence.online || 0) + ' online');
+      setText('node-summary', currentNodes.length + (currentNodes.length === 1 ? ' node' : ' nodes') + ' · ' + String(currentNodes.filter((node) => node.presence === 'online').length) + ' online');
       setHidden('node-loading', true); setHidden('node-error', true);
       const content = byId('node-content'); if (content) content.setAttribute('aria-busy', 'false');
       bindDefaultButtons(); filterNodes();

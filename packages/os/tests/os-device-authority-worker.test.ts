@@ -1437,7 +1437,7 @@ describe('os device authority worker', () => {
     expect(firstSelected.status).toBe(200);
     await expect(firstSelected.json()).resolves.toMatchObject({
       node_id: 'node-home',
-      node_name: 'Mac Mini',
+      node_name: 'Mac mini',
       node_role: 'home',
       node_status: 'created',
       connector_id: 'connector_node_home',
@@ -1475,6 +1475,14 @@ describe('os device authority worker', () => {
       node_name: 'MacBook Air',
       node_role: 'member',
       node_status: 'reconnected',
+    });
+
+    const duplicate = await startNodeGrant({ nodeName: 'MacBook Air' });
+    await approveWithAccount(String(duplicate.codeJson.user_code));
+    await expect(pollApproved(duplicate)).resolves.toMatchObject({
+      node_name: 'MacBook Air 2',
+      node_role: 'member',
+      node_status: 'created',
     });
   });
 

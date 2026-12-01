@@ -1,4 +1,5 @@
 import { deriveWorkspaceEdgeNodeSecret } from '../../../../scripts/lib/workspace-edge-node-auth';
+import { registeredNodeDisplayName } from '../../../../scripts/lib/node-display-names';
 
 import {
   BOOTSTRAP_TTL_MS,
@@ -135,8 +136,15 @@ export async function registerGrantNode(input: {
     }
     const role =
       existingNode?.role ?? (existingWorkspace?.homeNodeId ? 'member' : 'home');
-    const nodeName =
-      input.grant.nodeName?.trim() || existingNode?.nodeName || 'local';
+    const occupiedNames = (await input.store.listWorkspaceNodes(input.accountId))
+      .filter((node) => node.workspaceHost === workspace.workspaceHost && node.nodeId !== nodeId && node.state !== 'revoked')
+      .map((node) => node.displayName ?? node.nodeName);
+    const nodeName = registeredNodeDisplayName({
+      existingName: existingNode?.displayName ?? existingNode?.nodeName,
+      requestedName: input.grant.nodeName?.trim() || 'local',
+      platform: input.grant.nodePlatform ?? existingNode?.platform,
+      occupiedNames,
+    });
     input.grant.nodeId = nodeId;
     input.grant.nodeName = nodeName;
     input.grant.nodeRole = role;

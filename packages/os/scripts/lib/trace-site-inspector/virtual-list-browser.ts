@@ -16,6 +16,7 @@ import {
   isBatchChild,
   number,
   sessionDisplayName,
+  setTraceNodeDisplayNames,
   stableTraceKey,
   traceParentKey,
   totalTokens,
@@ -310,6 +311,11 @@ class TraceVirtualListController {
     this.invalidateRequests();
     this.refreshItems();
     this.commitItems(true);
+  }
+
+  refreshNodeLabels(): void {
+    this.refreshItems();
+    this.commitItems(false);
   }
 
   previewSearchQuery(): void {
@@ -1059,15 +1065,9 @@ function appendNodeCell(
     name.className = 'trxNodeName';
     name.textContent = nodeLabel || 'Not recorded';
     cell.append(name);
-    if (routeLabel) {
-      const route = document.createElement('small');
-      route.className = 'trxNodeRoute';
-      route.textContent = routeLabel;
-      cell.append(route);
-    }
     setTraceTooltip(
       cell,
-      [nodeLabel || nodeId, routeLabel].filter(Boolean).join(' · ') ||
+      [nodeLabel, routeLabel, nodeId].filter(Boolean).join(' · ') ||
         'Node identity was not recorded for this call.',
     );
   });
@@ -1630,6 +1630,24 @@ export function installTraceVirtualList(): () => void {
   let searchTimer = 0;
   let pendingLiveRows: TraceRecord[] = [];
 
+  // Registry labels apply to old traces too; recorded IDs and route metadata
+  // are untouched. A failed snapshot must not break trace history.
+  const refreshNodeNames = () => {
+    void fetch('/gateway/nodes/snapshot', {
+      credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' },
+    }).then(async (response) => {
+      if (!response.ok) return;
+      const snapshot: unknown = await response.json();
+      if (typeof snapshot !== 'object' || snapshot === null || !('nodes' in snapshot) || !Array.isArray(snapshot.nodes)) return;
+      setTraceNodeDisplayNames(snapshot.nodes);
+      controller?.refreshNodeLabels();
+    }).catch(() => {
+      // The trace's recorded friendly name remains usable offline.
+    });
+  };
+  refreshNodeNames();
+  window.addEventListener('focus', refreshNodeNames);
+
   const applyQuery = (query: string) => {
     const normalized = query.trim().toLowerCase();
     filters.query = normalized;
@@ -1966,6 +1984,7 @@ export function installTraceVirtualList(): () => void {
   return () => {
     window.clearInterval(interval);
     window.clearTimeout(searchTimer);
+    window.removeEventListener('focus', refreshNodeNames);
     observer.disconnect();
     document.removeEventListener('pointerover', handlePointerOver);
     document.removeEventListener('pointerout', handlePointerOut);

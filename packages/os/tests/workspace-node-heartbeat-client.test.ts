@@ -102,6 +102,7 @@ describe('workspace node heartbeat client', () => {
     });
 
     const first = await client.send({
+      deviceDisplayName: 'MacBook Air',
       osVersion: '0.1.85',
       bundleId: 'bundle-cloud-ready',
       mcpProtocolVersion: MODERN_MCP_PROTOCOL_VERSION,
@@ -109,6 +110,7 @@ describe('workspace node heartbeat client', () => {
     });
     nowMs += 30_000;
     const second = await client.send({
+      deviceDisplayName: 'MacBook Air',
       osVersion: '0.1.85',
       bundleId: 'bundle-cloud-ready',
       mcpProtocolVersion: MODERN_MCP_PROTOCOL_VERSION,
@@ -147,6 +149,7 @@ describe('workspace node heartbeat client', () => {
         connectorStatus: 'connected',
         capabilities: ['mcp', 'tools'],
         agents: ['codex', 'opencode'],
+        deviceDisplayName: 'MacBook Air',
         osVersion: '0.1.85',
         bundleId: 'bundle-cloud-ready',
         mcpProtocolVersion: MODERN_MCP_PROTOCOL_VERSION,

@@ -5,6 +5,7 @@ import {
   updateWorkspaceNodeTargetInD1,
 } from '../../../../scripts/lib/workspace-cloudflare-d1-route-registry';
 import { deriveWorkspaceEdgeNodeSecret } from '../../../../scripts/lib/workspace-edge-node-auth';
+import { heartbeatNodeDisplayName } from '../../../../scripts/lib/node-display-names';
 import { json } from '../http';
 import { normalizeWorkspaceAgentNames } from '../services/agents';
 import { reconcileWorkspaceRouteState } from '../services/connectors';
@@ -484,6 +485,8 @@ async function handleHeartbeat(
       : undefined;
   };
   const hasOsVersion = Object.hasOwn(body, 'osVersion');
+  const hasDeviceDisplayName = Object.hasOwn(body, 'deviceDisplayName');
+  const deviceDisplayName = normalizedRuntimeField(body.deviceDisplayName, 40);
   const osVersion = normalizedRuntimeField(body.osVersion, 80);
   const hasBundleId = Object.hasOwn(body, 'bundleId');
   const bundleId = normalizedRuntimeField(body.bundleId, 160);
@@ -493,6 +496,7 @@ async function handleHeartbeat(
   const mcpReady = typeof body.mcpReady === 'boolean' ? body.mcpReady : undefined;
   if (
     (hasOsVersion && !osVersion)
+    || (hasDeviceDisplayName && !deviceDisplayName)
     || (hasBundleId && !bundleId)
     || (hasMcpProtocolVersion && !mcpProtocolVersion)
     || (hasMcpReady && mcpReady === undefined)
@@ -535,8 +539,18 @@ async function handleHeartbeat(
   if (!claimed) {
     return errorResponse(409, 'HEARTBEAT_REPLAYED', 'The node heartbeat nonce was already used.');
   }
+  const existingDisplayName = node.displayName ?? node.nodeName;
+  const namingPlatform = platform ?? node.platform;
+  let displayName = heartbeatNodeDisplayName(existingDisplayName, namingPlatform, deviceDisplayName, []);
+  if (displayName !== existingDisplayName) {
+    const occupied = (await runtime.store.listWorkspaceNodes(node.accountId))
+      .filter((candidate) => candidate.nodeId !== nodeId && candidate.workspaceHost === node.workspaceHost && candidate.state !== 'revoked')
+      .map((candidate) => candidate.displayName ?? candidate.nodeName);
+    displayName = heartbeatNodeDisplayName(existingDisplayName, namingPlatform, deviceDisplayName, occupied);
+  }
   const updated: WorkspaceNode = {
     ...node,
+    ...(displayName !== existingDisplayName ? { displayName } : {}),
     capabilities,
     ...(hasAgents ? { agents } : {}),
     ...(platform ? { platform } : {}),

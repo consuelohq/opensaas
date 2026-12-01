@@ -733,6 +733,10 @@
       "status": "os-only-intentional",
       "reason": "Present only in packages/os as migration-local OS runtime, install, cloud, test, or generated-support behavior; do not delete during parity audit."
     },
+    "scripts/lib/local-node-display-name.ts": {
+      "status": "os-only-intentional",
+      "reason": "OS-owned hardware-family discovery for enrolled local devices."
+    },
     "scripts/lib/macos-supervised-heartbeat.ts": {
       "status": "os-only-intentional",
       "reason": "OS-owned macOS heartbeat ownership boundary keeps the signed workspace heartbeat inside the supervised runtime and intentionally has no workspace counterpart."
@@ -964,6 +968,10 @@
     "scripts/lib/node-credential-sealing.ts": {
       "status": "os-only-intentional",
       "reason": "OS-owned sealed credential delivery primitive for self-hosted nodes; node-local by design with no workspace counterpart."
+    },
+    "scripts/lib/node-display-names.ts": {
+      "status": "os-only-intentional",
+      "reason": "Shared OS device authority and trace presentation naming contract."
     },
     "scripts/lib/node-encryption-key-file.ts": {
       "status": "os-only-intentional",

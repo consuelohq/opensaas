@@ -42,6 +42,7 @@ export type WorkspaceNodeHeartbeatResult = {
 };
 
 export type WorkspaceNodeHeartbeatRuntimeStatus = {
+  deviceDisplayName?: string;
   osVersion?: string;
   bundleId?: string;
   mcpProtocolVersion?: string;
@@ -135,6 +136,7 @@ function normalizeRuntimeStatus(
     throw new Error('workspace node heartbeat MCP readiness must be boolean');
   }
   const osVersion = optionalBoundedString(status.osVersion, 'OS version', 80);
+  const deviceDisplayName = optionalBoundedString(status.deviceDisplayName, 'device display name', 40);
   const bundleId = optionalBoundedString(status.bundleId, 'bundle ID', 160);
   const mcpProtocolVersion = optionalBoundedString(
     status.mcpProtocolVersion,
@@ -142,6 +144,7 @@ function normalizeRuntimeStatus(
     80,
   );
   return {
+    ...(deviceDisplayName ? { deviceDisplayName } : {}),
     ...(osVersion ? { osVersion } : {}),
     ...(bundleId ? { bundleId } : {}),
     ...(mcpProtocolVersion ? { mcpProtocolVersion } : {}),
