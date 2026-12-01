@@ -3,7 +3,7 @@ const REDACTED_SECRET = '[REDACTED_SECRET]';
 const REDACTED_RAW_PAYLOAD = '[REDACTED_RAW_PAYLOAD]';
 
 const SENSITIVE_KEY_PATTERN = /(?:password|passphrase|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key|client[_-]?secret|session|jwt)/i;
-const RAW_PAYLOAD_KEY_PATTERN = /^(?:raw|rawPayload|rawBody|requestBody|responseBody|body|payload)$/i;
+const RAW_PAYLOAD_KEY_PATTERN = /^(?:raw|rawPayload|rawBody|requestBody|responseBody|body|payload|stdin)$/i;
 const SENSITIVE_QUERY_KEY_PATTERN = /(?:password|passphrase|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key|client[_-]?secret|session|jwt)/i;
 const LOG_CORRELATION_STRING_KEYS = new Set([
   'traceId',
@@ -178,6 +178,7 @@ function redactValueInternal(value, key, seen) {
 }
 
 function redactTraceValueInternal(value, key, seen) {
+  if (key === 'relatedTaskSession' && typeof value === 'string' && /^tsk_[A-Za-z0-9_-]{1,150}$/.test(value)) return value;
   if (key && TRACE_SAFE_STRING_KEYS.has(key) && typeof value === 'string') return value;
   if (key && TRACE_TOKEN_COUNT_KEY_PATTERN.test(key) && typeof value === 'number') return value;
   if (key && looksLikeSensitiveKey(key)) return REDACTED_SECRET;

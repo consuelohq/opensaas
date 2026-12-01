@@ -353,7 +353,7 @@ describe('tool manifest generator', () => {
     expect(source).toContain('snippets');
     expect(source).toContain('lineSpans');
     expect(macCallEntry?.description).toContain('emergency host escape hatch');
-    expect(macCallEntry?.description).toContain('Do not use `mac.call` for repo-scoped tests');
+    expect(macCallEntry?.description).toContain('Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation');
 
     const taskCallSearch = await runToolSearch({ query: `task.${'call'}`, limit: 10, includeDocs: false, includeEmbeddings: false }) as SearchResult;
     const taskExecSearch = await runToolSearch({ query: `task.${'exec'}`, limit: 10, includeDocs: false, includeEmbeddings: false }) as SearchResult;

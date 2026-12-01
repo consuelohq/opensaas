@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 'use strict';
 
 const crypto = require('crypto');
@@ -15,6 +15,8 @@ function parseArgs(argv) {
     const argument = argv[index];
     if (argument === '--json') args.json = true;
     else if (argument === '--cwd') args.cwd = readFlagValue(argv, ++index, '--cwd');
+    else if (argument === '--input-file') args.inputFile = readFlagValue(argv, ++index, '--input-file');
+    else if (argument === '--stdin-json') args.stdinJson = true;
     else if (argument === '--timeout') args.timeout = parsePositiveInteger(readFlagValue(argv, ++index, '--timeout'), '--timeout');
     else if (argument === '--content') args.content = readFlagValue(argv, ++index, '--content');
     else if (argument === '--content-file') args.contentFile = readFlagValue(argv, ++index, '--content-file');
@@ -51,20 +53,6 @@ function envelope(input) {
     durationMs: input.durationMs,
     traceId: `trc_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
     apiVersion: '1.0.0',
-  };
-}
-
-function runExec(command, args) {
-  const result = spawnSync(command, {
-    cwd: args.cwd || process.cwd(),
-    shell: true,
-    encoding: 'utf8',
-    timeout: args.timeout || 300000,
-  });
-  return {
-    stdout: result.stdout || '',
-    stderr: result.stderr || (result.error ? result.error.message : ''),
-    exitCode: result.status || (result.error ? 1 : 0),
   };
 }
 
@@ -177,9 +165,11 @@ function portAction(action, port) {
 
 function showHelp() {
   writeStdout('usage: bun run mac -- <exec|read|write|search|list|process|port> [args] --json');
+  writeStdout('       bun run mac -- exec --input-file /path/to/input.json --json');
+  writeStdout('       bun run mac -- exec --stdin-json --json');
 }
 
-function main() {
+async function main() {
   const startedAt = Date.now();
   const args = parseArgs(process.argv.slice(2));
   const command = args.positional[0];
@@ -195,10 +185,15 @@ function main() {
 
   try {
     if (command === 'exec') {
-      const result = runExec(args.positional[1], args);
-      data = { stdout: result.stdout, stderr: result.stderr };
-      stderr = result.stderr;
-      exitCode = result.exitCode;
+      const { executeMacCall } = await import('./lib/mac-call/runtime.ts');
+      const input = args.inputFile || args.stdinJson
+        ? JSON.parse(fs.readFileSync(args.stdinJson ? 0 : args.inputFile, 'utf8'))
+        : { command: args.positional[1], cwd: args.cwd, timeout: args.timeout };
+      const result = await executeMacCall(input, { cwd: process.cwd(), env: process.env });
+      if (args.json) writeStdout(JSON.stringify(result, null, 2));
+      else writeStdout(JSON.stringify(result.data, null, 2));
+      if (!result.ok) process.exitCode = result.exitCode || 1;
+      return;
     } else if (command === 'read') data = readFile(args.positional[1]);
     else if (command === 'write') data = writeFile(args.positional[1], args);
     else if (command === 'search') data = searchFiles(args.positional[1], args);
@@ -240,9 +235,7 @@ function main() {
   if (!result.ok) process.exitCode = result.exitCode || 1;
 }
 
-try {
-  main();
-} catch (error /*: unknown */) {
+main().catch(error => {
   writeStderr(error instanceof Error ? error.message : String(error));
-  process.exit(1);
-}
+  process.exitCode = 1;
+});

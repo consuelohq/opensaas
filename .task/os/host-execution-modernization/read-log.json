@@ -1,0 +1,9 @@
+{
+  "files": [
+    ".task/os/host-execution-modernization/workpad.md",
+    "packages/os/definitely-missing.json",
+    "packages/os/manifests/schemas/tool-manifest.schema.json",
+    "packages/os/scripts/lib/code-call/process.ts"
+  ],
+  "updatedAt": "2026-12-01T19:58:58.973Z"
+}

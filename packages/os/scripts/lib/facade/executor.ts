@@ -25,6 +25,7 @@ import { runComputerUse } from '../computer-use';
 import { ComputerUseInput } from './schemas';
 import { resolveBrowserConfig } from '../browser/config';
 import { executeCodeCall } from '../code-call/runtime';
+import { executeMacCall } from '../mac-call/runtime';
 import { readEffectiveBundledFullManifest, readEffectiveFullManifest } from '../manifest';
 import { nodeResourceLockPath, withNodeResourceLock } from '../node-resource-lock';
 import {
@@ -1127,6 +1128,25 @@ async function executeInternalTool<TData>(
       input: context.rawInput,
       resolvedInput: input,
       env: context.env,
+    });
+    return result;
+  }
+
+  if (internal === 'mac.call') {
+    const result = await executeMacCall(input, {
+      cwd: context.cwd,
+      env: {
+        ...context.env,
+        ...(typeof input.branch === 'string' ? { TASK_BRANCH: input.branch } : {}),
+        ...(typeof input.taskWorktree === 'string' ? { TASK_WORKTREE: input.taskWorktree } : {}),
+      },
+      timeoutMs: getTimeoutMs(entry, input, context.options),
+      traceId: context.traceId,
+      requestId: context.requestId,
+      now: context.options.now,
+    }) as ToolResult<TData>;
+    logResult(entry, entry.name, result, entry.underlying, undefined, `workspace ${entry.name}`, context.options.logMode, {
+      input: context.rawInput, resolvedInput: input, env: context.env,
     });
     return result;
   }

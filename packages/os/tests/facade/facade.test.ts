@@ -1720,8 +1720,8 @@ describe('typed facade executor', () => {
   });
 
   it('passes request ids through nested tool envelopes', async () => {
-    const result = await executeTool('mac.exec', {
-      ...exampleInput('mac.exec'),
+    const result = await executeTool('mac.read', {
+      ...exampleInput('mac.read'),
       requestId: 'req_passthrough',
     }, stableOptions(passthroughRunner()));
     expect(result.requestId).toBe('req_passthrough');
@@ -2071,12 +2071,18 @@ describe('composed and mac wrappers', () => {
     }
   });
 
-  it('builds mac operation commands', async () => {
-    const plans: CommandPlan[] = [];
-    const result = await executeTool('mac.exec', exampleInput('mac.exec'), stableOptions(successfulRunner(), plans));
-    expect(result.ok).toBe(true);
-    expect(plans[0].args).toContain('mac');
-    expect(plans[0].args).toContain('exec');
+  it('executes mac.call and its legacy alias through the internal host runtime', async () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'mac-runtime-'));
+    try {
+      const plans: CommandPlan[] = [];
+      for (const tool of ['mac.call', 'mac.exec']) {
+        const result = await executeTool(tool, { command: 'printf recovered', cwd: tempRoot, requestId: 'req_mac' }, { ...stableOptions(successfulRunner(), plans), cwd: tempRoot });
+        expect(result).toMatchObject({ ok: true, requestId: 'req_mac', data: { stdout: 'recovered', executionMode: 'shell' } });
+      }
+      expect(plans).toHaveLength(0);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });
 

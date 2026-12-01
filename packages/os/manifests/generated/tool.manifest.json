@@ -6190,7 +6190,7 @@
       "source": "mac",
       "sourcePath": "packages/os/tools/mac/manifest.ts",
       "category": "mac",
-      "description": "emergency host escape hatch for non-repo Mac commands or recovery when task worktree routing is broken. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+      "description": "emergency host escape hatch for authorized non-repo Mac shell commands, executable/args, scriptFile or recovery from broken task routing. Supports stdin/stdinFile, bounded output, private logs and optional fallback attribution. Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation.",
       "core": false,
       "definition": {
         "name": "mac.call",
@@ -6198,7 +6198,7 @@
           "mac",
           "call"
         ],
-        "description": "emergency host escape hatch for non-repo Mac commands or recovery when task worktree routing is broken. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+        "description": "emergency host escape hatch for authorized non-repo Mac shell commands, executable/args, scriptFile or recovery from broken task routing. Supports stdin/stdinFile, bounded output, private logs and optional fallback attribution. Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation.",
         "category": "mac",
         "underlying": "workspace mac.call",
         "capabilities": {
@@ -6209,29 +6209,14 @@
         },
         "defaultTimeout": 300000,
         "inputSchema": "MacExecInput",
-        "outputSchema": "RawOutput",
+        "outputSchema": "MacCallOutput",
         "command": {
           "script": "mac",
           "subcommand": "exec",
           "branchMode": "none",
           "jsonFlag": "--json",
-          "arguments": [
-            {
-              "source": "command",
-              "kind": "value",
-              "required": true
-            },
-            {
-              "source": "cwd",
-              "flag": "--cwd",
-              "kind": "value"
-            },
-            {
-              "source": "timeout",
-              "flag": "--timeout",
-              "kind": "value"
-            }
-          ]
+          "internal": "mac.call",
+          "arguments": []
         },
         "exampleInput": {
           "command": "sw_vers",
@@ -6246,7 +6231,7 @@
       "source": "mac",
       "sourcePath": "packages/os/tools/mac/manifest.ts",
       "category": "mac",
-      "description": "legacy alias for mac.call; emergency host escape hatch only. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+      "description": "legacy alias for mac.call; emergency host escape hatch only. Use code.call with taskSession for repo-scoped execution and validation.",
       "core": false,
       "definition": {
         "name": "mac.exec",
@@ -6254,7 +6239,7 @@
           "mac",
           "exec"
         ],
-        "description": "legacy alias for mac.call; emergency host escape hatch only. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.",
+        "description": "legacy alias for mac.call; emergency host escape hatch only. Use code.call with taskSession for repo-scoped execution and validation.",
         "category": "mac",
         "underlying": "workspace mac.exec",
         "capabilities": {
@@ -6265,29 +6250,14 @@
         },
         "defaultTimeout": 300000,
         "inputSchema": "MacExecInput",
-        "outputSchema": "RawOutput",
+        "outputSchema": "MacCallOutput",
         "command": {
           "script": "mac",
           "subcommand": "exec",
           "branchMode": "none",
           "jsonFlag": "--json",
-          "arguments": [
-            {
-              "source": "command",
-              "kind": "value",
-              "required": true
-            },
-            {
-              "source": "cwd",
-              "flag": "--cwd",
-              "kind": "value"
-            },
-            {
-              "source": "timeout",
-              "flag": "--timeout",
-              "kind": "value"
-            }
-          ]
+          "internal": "mac.call",
+          "arguments": []
         },
         "exampleInput": {
           "command": "sw_vers",
