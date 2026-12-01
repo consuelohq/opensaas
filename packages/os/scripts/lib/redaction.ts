@@ -37,6 +37,13 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isPrivateConversationPayload(value: Record<string, unknown>, key: string): boolean {
+  return (key === 'history' || key === 'handoff')
+    && (value.action === 'history' || value.action === 'handoff')
+    && typeof value.conversationId === 'string'
+    && typeof value.provider === 'string';
+}
+
 function traceRecord(value: unknown): Record<string, unknown> | undefined {
   return isPlainObject(value) ? value as Record<string, unknown> : undefined;
 }
@@ -165,7 +172,7 @@ function redactValueInternal(value, key, seen) {
 
   const output = {};
   for (const [entryKey, entryValue] of Object.entries(value)) {
-    output[entryKey] = redactValueInternal(entryValue, entryKey, seen);
+    output[entryKey] = isPrivateConversationPayload(value, entryKey) ? REDACTED_RAW_PAYLOAD : redactValueInternal(entryValue, entryKey, seen);
   }
   return output;
 }
@@ -207,7 +214,7 @@ function redactTraceValueInternal(value, key, seen) {
 
   const output = {};
   for (const [entryKey, entryValue] of Object.entries(value)) {
-    output[entryKey] = redactTraceValueInternal(entryValue, entryKey, seen);
+    output[entryKey] = isPrivateConversationPayload(value, entryKey) ? REDACTED_RAW_PAYLOAD : redactTraceValueInternal(entryValue, entryKey, seen);
   }
   return output;
 }

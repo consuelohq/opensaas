@@ -2522,7 +2522,9 @@
         "packages/os/tests/subagent-orchestration-contract.test.ts",
         "packages/os/tests/subagent-lifecycle-regressions.test.ts",
         "packages/os/tests/subagent-executable-discovery.test.ts",
-        "packages/os/tests/subagent-runner-termination.test.ts"
+        "packages/os/tests/subagent-runner-termination.test.ts",
+        "packages/os/tests/subagent-conversation.test.ts",
+        "packages/os/tests/subagent-cli.test.ts"
       ],
       "tests": [
         {
@@ -2536,7 +2538,9 @@
             "packages/os/tests/subagent-orchestration-contract.test.ts",
             "packages/os/tests/subagent-lifecycle-regressions.test.ts",
             "packages/os/tests/subagent-executable-discovery.test.ts",
-            "packages/os/tests/subagent-runner-termination.test.ts"
+            "packages/os/tests/subagent-runner-termination.test.ts",
+            "packages/os/tests/subagent-conversation.test.ts",
+            "packages/os/tests/subagent-cli.test.ts"
           ]
         },
         {

@@ -1456,7 +1456,7 @@ export const MacPortInput = z.object({
 export const SubagentInput = z.object({
   ...requestFields,
   ...dryRunField,
-  action: z.enum(['run', 'start', 'status', 'wait', 'logs', 'cancel']).optional(),
+  action: z.enum(['run', 'start', 'status', 'wait', 'logs', 'cancel', 'sessions', 'history', 'resume', 'handoff']).optional(),
   provider: z.enum(['codex', 'pi', 'opencode', 'grok']).optional(),
   model: optionalString,
   reasoningEffort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh']).optional(),
@@ -1465,6 +1465,10 @@ export const SubagentInput = z.object({
   instructionPath: optionalString,
   cwd: optionalString,
   runId: optionalString,
+  conversationId: z.string().min(1).max(256).optional(),
+  query: z.string().max(200).optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+  persistSession: z.boolean().optional(),
   waitMs: z.number().int().nonnegative().max(1_800_000).optional(),
   timeoutMs: z.number().int().positive().max(1_800_000).optional(),
   outputFormat: z.enum(['text', 'json']).optional(),
@@ -1478,6 +1482,17 @@ export const SubagentInput = z.object({
   if (action === 'status' || action === 'wait' || action === 'logs' || action === 'cancel') {
     if (!input.runId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['runId'], message: 'runId is required for attachment actions' });
   }
+  const conversationAction = action === 'sessions' || action === 'history' || action === 'resume' || action === 'handoff';
+  if (conversationAction && !input.provider) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['provider'], message: 'provider is required for conversation actions' });
+  if (conversationAction && action !== 'sessions' && !input.conversationId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['conversationId'], message: 'conversationId from sessions is required' });
+  if (action === 'resume') {
+    if (!input.instructionPath) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['instructionPath'], message: 'instructionPath is required for resume' });
+    if (!input.requestId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['requestId'], message: 'requestId is required for resume' });
+  }
+  if (input.conversationId && (!conversationAction || action === 'sessions')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['conversationId'], message: 'conversationId is only valid for history, resume, or handoff' });
+  if (input.query !== undefined && action !== 'sessions') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['query'], message: 'query is only valid for sessions' });
+  if (input.limit !== undefined && (!conversationAction || action === 'resume')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['limit'], message: 'limit is only valid for sessions, history, or handoff' });
+  if (input.persistSession !== undefined && (action !== 'run' || input.provider !== 'pi')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['persistSession'], message: 'persistSession is only valid for a new Pi run' });
   if (input.waitMs !== undefined && action !== 'wait') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['waitMs'], message: 'waitMs is only valid for wait' });
   }
@@ -1786,7 +1801,7 @@ export const schemaTypeSignatures: Record<string, string> = {
   MacListInput: '{ path?: string; depth?: number; requestId?: string; taskSession?: string }',
   MacProcessInput: '{ action: "list" | "kill"; pid?: number; name?: string; dryRun?: boolean; requestId?: string; taskSession?: string }',
   MacPortInput: '{ action: "check" | "find"; port?: number; requestId?: string; taskSession?: string }',
-  SubagentInput: '{ action?: "run" | "start" | "status" | "wait" | "logs" | "cancel"; provider?: "codex" | "pi" | "opencode" | "grok"; model?: string; reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh"; bundle?: "core" | "media"; policy?: "read" | "edit"; instructionPath?: string; cwd?: string; runId?: string; waitMs?: number; taskSession?: string; timeoutMs?: number; outputFormat?: "text" | "json"; workspaceOnly?: boolean | "preferred" | "strict"; dryRun?: boolean; requestId?: string }',
+  SubagentInput: '{ action?: "run" | "start" | "status" | "wait" | "logs" | "cancel" | "sessions" | "history" | "resume" | "handoff"; provider?: "codex" | "pi" | "opencode" | "grok"; model?: string; reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh"; bundle?: "core" | "media"; policy?: "read" | "edit"; instructionPath?: string; cwd?: string; runId?: string; conversationId?: string; query?: string; limit?: number; persistSession?: boolean; waitMs?: number; taskSession?: string; timeoutMs?: number; outputFormat?: "text" | "json"; workspaceOnly?: boolean | "preferred" | "strict"; dryRun?: boolean; requestId?: string }',
 };
 
 export const outputTypeSignatures: Record<string, string> = {
@@ -1798,7 +1813,7 @@ export const outputTypeSignatures: Record<string, string> = {
   TaskCurrentOutput: '{ branch: string; area: string; prNumber?: number; worktree: string } | null',
   TaskPinOutput: '{ branch: string }',
   TaskEnsureSyncedOutput: '{ synced: boolean; branch: string; area: string; behind?: number; action?: string }',
-  SubagentOutput: '{ action?: "run" | "start" | "status" | "wait" | "logs" | "cancel"; runId?: string; requestId?: string; provider: "codex" | "pi" | "opencode" | "grok"; model?: string; reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh"; bundle: "core" | "media"; outputFormat: "text" | "json"; mode: "work"; policy: "read" | "edit"; status: "starting" | "running" | "completed" | "failed" | "cancelled" | "completion_unknown" | "not_configured" | "not_supported" | "timed_out"; capabilities?: { modelSelection: boolean; reasoningEffort: boolean; strictWorkspaceOnly: boolean; edit: boolean; detachedExecution: boolean }; unsupportedCapabilities?: string[]; cwd: string; instructionPath: string; command: string[]; stdout: string; stderr: string; exitCode: number; finalMessage?: string; summary?: { traceId: string; compact: string; filesRead: string[]; filesEdited: string[]; toolsCalled: string[]; traceEvents: Array<{ tool: string; status: string; input?: string; output?: string; traceId?: string }> }; rawLogPath?: string; stdoutLogPath?: string; stderrLogPath?: string; stdoutChars?: number; stderrChars?: number; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; reasoningOutputTokens?: number }; durationMs: number; audit: { taskSession?: string; branch?: string; workspaceOnly: "preferred" | "strict" | false; rawShellUsed: boolean } }',
+  SubagentOutput: '{ action?: "run" | "start" | "status" | "wait" | "logs" | "cancel" | "sessions" | "history" | "resume" | "handoff"; runId?: string; requestId?: string; conversationId?: string; nativeSessionId?: string; conversations?: Array<{ conversationId: string; nativeId: string; provider: "codex" | "pi" | "opencode" | "grok"; title: string; cwd: string; updatedAt: string; source?: string }>; conversation?: { conversationId: string; nativeId: string; provider: "codex" | "pi" | "opencode" | "grok"; title: string; cwd: string; updatedAt: string; source?: string }; history?: { messages: Array<{ role: "user" | "assistant"; text: string }>; truncated: boolean }; handoff?: { source: { conversationId: string; nativeId: string; provider: "codex" | "pi" | "opencode" | "grok"; title: string; cwd: string; updatedAt: string; source?: string }; history: { messages: Array<{ role: "user" | "assistant"; text: string }>; truncated: boolean }; guidance: string }; provider: "codex" | "pi" | "opencode" | "grok"; model?: string; reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh"; bundle: "core" | "media"; outputFormat: "text" | "json"; mode: "work"; policy: "read" | "edit"; status: "starting" | "running" | "completed" | "failed" | "cancelled" | "completion_unknown" | "not_configured" | "not_supported" | "timed_out"; capabilities?: { modelSelection: boolean; reasoningEffort: boolean; strictWorkspaceOnly: boolean; edit: boolean; detachedExecution: boolean }; unsupportedCapabilities?: string[]; cwd: string; instructionPath: string; command: string[]; stdout: string; stderr: string; exitCode: number; finalMessage?: string; summary?: { traceId: string; compact: string; filesRead: string[]; filesEdited: string[]; toolsCalled: string[]; traceEvents: Array<{ tool: string; status: string; input?: string; output?: string; traceId?: string }> }; rawLogPath?: string; stdoutLogPath?: string; stderrLogPath?: string; stdoutChars?: number; stderrChars?: number; usage?: { inputTokens?: number; cachedInputTokens?: number; outputTokens?: number; reasoningOutputTokens?: number }; durationMs: number; audit: { taskSession?: string; branch?: string; workspaceOnly: "preferred" | "strict" | false; rawShellUsed: boolean } }',
   ToolsSearchOutput: '{ query: string; confidence: \"high\" | \"medium\" | \"low\"; ambiguous: boolean; retrievalMode: \"exact\" | \"deterministic\" | \"semantic-fallback\" | \"abstain\"; recommended?: string; matches: Array<{ name: string; category?: string; description?: string; capabilities: { readOnly: boolean; mutating: boolean }; inputSignature?: string; sessionRequired?: boolean }>; diagnostics?: Record<string, unknown> }',
 };
 

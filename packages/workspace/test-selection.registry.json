@@ -2,8 +2,8 @@
   "version": 1,
   "generatedBy": "packages/workspace/scripts/test-selection.js",
   "summary": {
-    "testFileCount": 742,
-    "mappedTestCount": 658,
+    "testFileCount": 780,
+    "mappedTestCount": 696,
     "unmappedTestCount": 84,
     "ruleCount": 87,
     "explicitRuleCount": 73,
@@ -11,33 +11,34 @@
     "projectCount": 10,
     "packageTestScriptCount": 22,
     "byGroup": {
-      "packages/os/tests": 335,
+      "packages/os/tests": 345,
       "packages/workspace/tests": 66,
       "packages/os/tests/media": 34,
+      "packages/lead-connector/src/embed": 26,
       "packages/dialer-server/src": 24,
       "packages/consuelo-design/upstream/open-design/apps/daemon": 21,
-      "packages/lead-connector/src/embed": 19,
       "packages/dialer/src/services": 18,
       "packages/consuelo-design/upstream/open-design": 14,
       "packages/consuelo-website/tests": 14,
+      "packages/dialer-server/src/runtime": 14,
+      "packages/dialer-server/src/inbound": 13,
       "packages/os/tests/distribution": 13,
-      "packages/dialer-server/src/inbound": 12,
       "packages/documentation/tests": 12,
-      "packages/dialer-server/src/runtime": 11,
+      "packages/dialer-server/src/lab": 11,
       "packages/api/src/routes": 10,
+      "packages/dialer-website/tests": 10,
       "packages/lead-connector/src": 9,
       "packages/lead-connector/src/deployment": 6,
       "packages/consuelo-design/upstream/open-design/apps/web/src/components": 5,
       "packages/dialer-documentation/tests": 5,
-      "packages/dialer-server/src/lab": 5,
       "packages/consuelo-design/upstream/open-design/apps/web/src/i18n": 4,
       "packages/consuelo-design/upstream/open-design/apps/web/src/runtime": 4,
       "packages/dialer-server/src/learning": 4,
+      "packages/dialer/src/application": 4,
       "packages/dialer/src/inbound": 4,
       "packages/os/tools/deployment-provider": 4,
       "packages/consuelo-design/upstream/open-design/apps/web/src/providers": 3,
       "packages/dialer-server/src/call-operations": 3,
-      "packages/dialer/src/application": 3,
       "packages/dialer/src/domain": 3,
       "packages/os/scripts": 3,
       "packages/os/tests/facade": 3,
@@ -49,7 +50,7 @@
       "packages/contacts/src": 2,
       "packages/dialer-server/src/coaching": 2,
       "packages/dialer-server/src/database": 2,
-      "packages/dialer-website/tests": 2,
+      "packages/dialer-server/src/routes": 2,
       "packages/diff-cockpit/tests": 2,
       "packages/os/tests/audit": 2,
       "packages/os/tests/fixtures": 2,
@@ -64,8 +65,8 @@
       "packages/consuelo-design/upstream/open-design/tools/dev/src": 1,
       "packages/consuelo-design/upstream/open-design/tools/pack/src": 1,
       "packages/consuelo-dialer-website/tests": 1,
+      "packages/dialer-server/src/commercial": 1,
       "packages/dialer-server/src/release": 1,
-      "packages/dialer-server/src/routes": 1,
       "packages/dialer/src": 1,
       "packages/dialer/src/infrastructure/redis": 1,
       "packages/dialer/src/infrastructure/twilio": 1,
@@ -102,9 +103,9 @@
       "tests": 1
     },
     "byKind": {
-      "test": 674,
+      "test": 711,
       "spec": 29,
-      "integration": 13,
+      "integration": 14,
       "__tests__": 11,
       "other": 7,
       "tests-dir": 7,
@@ -2692,7 +2693,9 @@
         "packages/os/tests/subagent-orchestration-contract.test.ts",
         "packages/os/tests/subagent-lifecycle-regressions.test.ts",
         "packages/os/tests/subagent-executable-discovery.test.ts",
-        "packages/os/tests/subagent-runner-termination.test.ts"
+        "packages/os/tests/subagent-runner-termination.test.ts",
+        "packages/os/tests/subagent-conversation.test.ts",
+        "packages/os/tests/subagent-cli.test.ts"
       ],
       "tests": [
         {
@@ -2706,7 +2709,9 @@
             "packages/os/tests/subagent-orchestration-contract.test.ts",
             "packages/os/tests/subagent-lifecycle-regressions.test.ts",
             "packages/os/tests/subagent-executable-discovery.test.ts",
-            "packages/os/tests/subagent-runner-termination.test.ts"
+            "packages/os/tests/subagent-runner-termination.test.ts",
+            "packages/os/tests/subagent-conversation.test.ts",
+            "packages/os/tests/subagent-cli.test.ts"
           ]
         },
         {
@@ -4046,6 +4051,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/commercial/team.postgres.integration.test.ts",
+      "group": "packages/dialer-server/src/commercial",
+      "kind": "integration"
+    },
+    {
       "path": "packages/dialer-server/src/database/migrations.postgres.integration.test.ts",
       "group": "packages/dialer-server/src/database",
       "kind": "integration"
@@ -4101,6 +4111,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/inbound/outbound-account-routing.test.ts",
+      "group": "packages/dialer-server/src/inbound",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-server/src/inbound/rep-capacity.integration.test.ts",
       "group": "packages/dialer-server/src/inbound",
       "kind": "integration"
@@ -4126,6 +4141,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/lab/bounded-qa-process.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-server/src/lab/inbound-lab-cleanup.test.ts",
       "group": "packages/dialer-server/src/lab",
       "kind": "test"
@@ -4141,12 +4161,37 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/lab/launch-component-cli.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/lab/launch-release-classifier.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/lab/launch-scenarios.cli.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/lab/launch-scenarios.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-server/src/lab/local-dialer-lab.integration.test.ts",
       "group": "packages/dialer-server/src/lab",
       "kind": "integration"
     },
     {
       "path": "packages/dialer-server/src/lab/local-dialer-lab.test.ts",
+      "group": "packages/dialer-server/src/lab",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/lab/rep-campaign.test.ts",
       "group": "packages/dialer-server/src/lab",
       "kind": "test"
     },
@@ -4211,6 +4256,16 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/routes/inbound-operator-access.test.ts",
+      "group": "packages/dialer-server/src/routes",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/runtime/account-ownership.test.ts",
+      "group": "packages/dialer-server/src/runtime",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-server/src/runtime/edge-client-identity.test.ts",
       "group": "packages/dialer-server/src/runtime",
       "kind": "test"
@@ -4266,6 +4321,16 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-server/src/runtime/workspace-media-boundary.test.ts",
+      "group": "packages/dialer-server/src/runtime",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-server/src/runtime/workspace-twilio.test.ts",
+      "group": "packages/dialer-server/src/runtime",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-server/src/stripe-webhook.test.ts",
       "group": "packages/dialer-server/src",
       "kind": "test"
@@ -4296,13 +4361,58 @@
       "kind": "test"
     },
     {
+      "path": "packages/dialer-website/tests/checkout-selection.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/direct-checkout.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/interaction-lifecycle.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/interactive-demo.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/landing-conversion.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
       "path": "packages/dialer-website/tests/marketing-contract.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/pricing-catalog.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/pricing-refinement.test.ts",
       "group": "packages/dialer-website/tests",
       "kind": "test"
     },
     {
       "path": "packages/dialer-website/tests/public-release.test.ts",
       "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer-website/tests/purchase-confirmation.test.ts",
+      "group": "packages/dialer-website/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/dialer/src/application/account-scoped-agent-twiml.test.ts",
+      "group": "packages/dialer/src/application",
       "kind": "test"
     },
     {
@@ -4621,7 +4731,17 @@
       "kind": "test"
     },
     {
+      "path": "packages/lead-connector/src/embed/combobox.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
       "path": "packages/lead-connector/src/embed/commercial-ui.acceptance.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
+      "path": "packages/lead-connector/src/embed/compact-workspace-polish.test.ts",
       "group": "packages/lead-connector/src/embed",
       "kind": "test"
     },
@@ -4656,7 +4776,27 @@
       "kind": "test"
     },
     {
+      "path": "packages/lead-connector/src/embed/native-workspace.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
       "path": "packages/lead-connector/src/embed/protocol.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
+      "path": "packages/lead-connector/src/embed/rep-workflows.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
+      "path": "packages/lead-connector/src/embed/script-presentation.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
+      "path": "packages/lead-connector/src/embed/session-renewal.test.ts",
       "group": "packages/lead-connector/src/embed",
       "kind": "test"
     },
@@ -4677,6 +4817,11 @@
     },
     {
       "path": "packages/lead-connector/src/embed/workspace-launch.test.ts",
+      "group": "packages/lead-connector/src/embed",
+      "kind": "test"
+    },
+    {
+      "path": "packages/lead-connector/src/embed/workspace-recovery.test.ts",
       "group": "packages/lead-connector/src/embed",
       "kind": "test"
     },
@@ -4907,6 +5052,21 @@
     },
     {
       "path": "packages/os/tests/coderabbit-config.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/computer-use-log.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/computer-use-trace.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/computer-use.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
     },
@@ -5481,6 +5641,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/os/tests/linear-tooling-regression.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
       "path": "packages/os/tests/linux-ingress-continuity.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
@@ -5876,6 +6041,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/os/tests/node-display-names.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
       "path": "packages/os/tests/node-encryption-key-file.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
@@ -6241,6 +6411,11 @@
       "kind": "test"
     },
     {
+      "path": "packages/os/tests/subagent-conversation.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
       "path": "packages/os/tests/subagent-executable-discovery.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
@@ -6401,7 +6576,17 @@
       "kind": "test"
     },
     {
+      "path": "packages/os/tests/trace-polish-browser.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
       "path": "packages/os/tests/trace-request-budget.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/trace-responsive-refinement.browser.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
     },
@@ -6502,6 +6687,16 @@
     },
     {
       "path": "packages/os/tests/trace-sites-runtime-boundary.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/trace-skill-reading.test.ts",
+      "group": "packages/os/tests",
+      "kind": "test"
+    },
+    {
+      "path": "packages/os/tests/trace-tooltip-refinement.test.ts",
       "group": "packages/os/tests",
       "kind": "test"
     },
@@ -7489,7 +7684,8 @@
       "file": "packages/dialer-website/package.json",
       "scripts": {
         "test": "bun test tests",
-        "test:browser": "node scripts/test-marketing-browser.mjs"
+        "test:browser": "node scripts/test-marketing-browser.mjs && node scripts/test-demo-browser.mjs",
+        "test:pricing-browser": "node scripts/test-pricing-browser.mjs"
       }
     },
     {
