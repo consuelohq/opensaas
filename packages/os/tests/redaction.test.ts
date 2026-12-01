@@ -25,6 +25,15 @@ function expectNoForbiddenLeaks(value: unknown): void {
 }
 
 describe('OS log redaction', () => {
+  it('does not persist native conversation transcripts in execution or trace logs', () => {
+    const history = { messages: [{ role: 'user', text: 'private conversation content' }], truncated: false };
+    const data = { action: 'handoff', provider: 'codex', conversationId: 'cv_fixture', history, handoff: { source: { provider: 'codex' }, history, guidance: 'historical context' } };
+    for (const redact of [redactJson, redactTraceJson]) {
+      const serialized = JSON.stringify(redact({ data }));
+      expect(serialized).not.toContain('private conversation content');
+      expect(serialized).toContain('cv_fixture');
+    }
+  });
   it('redacts sensitive values while preserving operational fields', () => {
     const redacted = redactJson({
       traceId: 'trc_safe_trace_123',

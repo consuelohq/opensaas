@@ -5,13 +5,17 @@ import type { ToolInput } from './lib/facade/types';
 
 export function subagentCliHelpText(): string {
   return [
-    'usage: bun run subagent -- [--action <run|start|status|wait|logs|cancel>] [options]',
+    'usage: bun run subagent -- [--action <run|start|status|wait|logs|cancel|sessions|history|resume|handoff>] [options]',
     '',
     'runs the subagent runtime exposed through the workspace facade.',
     '',
     'options:',
-    '  --action <id>                run, start, status, wait, logs, or cancel (default: run)',
+    '  --action <id>                run, start, status, wait, logs, cancel, sessions, history, resume, handoff (default: run)',
     '  --run-id <id>                durable run identity for attachment actions',
+    '  --conversation-id <id>       node-scoped conversation identity returned by sessions',
+    '  --query <text>               filter native conversations by title, project or native ID',
+    '  --limit <n>                  bounded result count for sessions/history/handoff (1-50)',
+    '  --persist-session <bool>     opt in to persistent new Pi run (default: false)',
     '  --request-id <id>            idempotency key for run/start retries',
     '  --provider <id>              codex, pi, opencode, or grok',
     '  --model <name>               provider model override',
@@ -70,6 +74,10 @@ export function parseSubagentCliInput(args: string[]): ToolInput {
     ...(provider ? { provider } : {}),
     ...(instructionPath ? { instructionPath } : {}),
     ...(readOption(args, '--run-id') ? { runId: readOption(args, '--run-id') } : {}),
+    ...(readOption(args, '--conversation-id') ? { conversationId: readOption(args, '--conversation-id') } : {}),
+    ...(readOption(args, '--query') ? { query: readOption(args, '--query') } : {}),
+    ...(readOption(args, '--limit') ? { limit: Number(readOption(args, '--limit')) } : {}),
+    ...(readOption(args, '--persist-session') ? { persistSession: readOption(args, '--persist-session') === 'true' } : {}),
     ...(readOption(args, '--request-id') ? { requestId: readOption(args, '--request-id') } : {}),
     ...(readOption(args, '--model') ? { model: readOption(args, '--model') } : {}),
     ...(readOption(args, '--reasoning-effort') ? { reasoningEffort: readOption(args, '--reasoning-effort') } : {}),
@@ -83,9 +91,14 @@ export function parseSubagentCliInput(args: string[]): ToolInput {
     ...(workspaceOnly !== undefined ? { workspaceOnly } : {}),
   };
 
-  if (action === 'run' || action === 'start') {
+  if (action === 'run' || action === 'start' || action === 'resume') {
     input.provider = requireOption(provider, '--provider');
     input.instructionPath = requireOption(instructionPath, '--instruction-path');
+  }
+  if (action === 'sessions' || action === 'history' || action === 'resume' || action === 'handoff') {
+    input.provider = requireOption(provider, '--provider');
+    if (action !== 'sessions') input.conversationId = requireOption(readOption(args, '--conversation-id'), '--conversation-id');
+    if (action === 'resume') input.requestId = requireOption(readOption(args, '--request-id'), '--request-id');
   }
 
   return input;

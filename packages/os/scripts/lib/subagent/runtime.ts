@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,13 +24,28 @@ import {
   recordSubagentTraceEventsSafely,
   type SubagentTraceEvent,
 } from '../trace-persistence';
+import {
+  buildResumePlan,
+  conversationAppearsActive,
+  conversationForNativeId,
+  conversationMetadata,
+  conversationPromptDigest,
+  listConversations,
+  nativeIdFromEvents,
+  readConversationHistory,
+  resolveConversation,
+  verifyConversationPrompt,
+  type ConversationHistory,
+  type ConversationInfo,
+} from './conversation';
 
 export type SubagentProvider = 'codex' | 'pi' | 'opencode' | 'grok';
 export type SubagentBundle = 'core' | 'media';
 export type SubagentMode = 'work';
 export type SubagentPolicy = 'read' | 'edit';
 export type SubagentOutputFormat = 'text' | 'json';
-export type SubagentAction = 'run' | 'start' | 'status' | 'wait' | 'logs' | 'cancel';
+export type SubagentAction = 'run' | 'start' | 'status' | 'wait' | 'logs' | 'cancel' | 'sessions' | 'history' | 'resume' | 'handoff';
+type ConversationAction = 'sessions' | 'history' | 'resume' | 'handoff';
 export type SubagentStatus = 'starting' | 'running' | 'completed' | 'failed' | 'cancelled' | 'completion_unknown' | 'not_configured' | 'not_supported' | 'timed_out';
 export type SubagentWorkspaceOnly = 'preferred' | 'strict' | false;
 export type SubagentCapabilities = {
@@ -52,6 +67,12 @@ export type SubagentData = {
   status: SubagentStatus;
   runId?: string;
   requestId?: string;
+  conversationId?: string;
+  nativeSessionId?: string;
+  conversations?: ConversationInfo[];
+  conversation?: ConversationInfo;
+  history?: ConversationHistory;
+  handoff?: { source: ConversationInfo; history: ConversationHistory; guidance: string };
   reasoningEffort?: string;
   capabilities: SubagentCapabilities;
   unsupportedCapabilities?: string[];
@@ -187,6 +208,9 @@ export async function executeSubagent(
   },
 ): Promise<ToolResult<SubagentData>> {
   const action = normalizeSubagentAction(input.action);
+  if (isConversationAction(action)) {
+    return executeConversationAction(entry, input, context, action);
+  }
   if (isAttachmentAction(action)) {
     return executeSubagentAttachmentAction(entry, input, context, action);
   }
@@ -348,6 +372,7 @@ export async function executeSubagent(
   if (provider === 'pi') {
     return executePiSubagent(entry, context, {
       provider,
+      persistSession: input.persistSession === true,
       ...(providerConfig.model ? { model: providerConfig.model } : {}),
       bundle,
       outputFormat,
@@ -440,8 +465,159 @@ export async function executeSubagent(
 
 function normalizeSubagentAction(value: unknown): SubagentAction {
   return value === 'start' || value === 'status' || value === 'wait' || value === 'logs' || value === 'cancel'
+    || value === 'sessions' || value === 'history' || value === 'resume' || value === 'handoff'
     ? value
     : 'run';
+}
+
+function isConversationAction(action: SubagentAction): action is ConversationAction {
+  return action === 'sessions' || action === 'history' || action === 'resume' || action === 'handoff';
+}
+
+function releaseConversationClaim(directory: string, owner: string): void {
+  // Only the caller that removed the old owner's unique marker may remove its directory.
+  // A competing caller cannot remove a replacement claim.
+  try {
+    fs.unlinkSync(path.join(directory, owner));
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return;
+  }
+  fs.rmdirSync(directory);
+}
+
+function claimConversationRun(conversationId: string, runId: string, env: NodeJS.ProcessEnv, traceId: string): { ok: true; directory: string } | { ok: false; message: string } {
+  const directory = path.join(path.dirname(resolveSubagentRunDirectory(runId, env)), 'conversation-claims', createHash('sha256').update(conversationId).digest('hex'));
+  fs.mkdirSync(path.dirname(directory), { recursive: true, mode: 0o700 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fs.mkdirSync(directory, { mode: 0o700 });
+      fs.writeFileSync(path.join(directory, runId), '', { flag: 'wx', mode: 0o600 });
+      return { ok: true, directory };
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    const owners = fs.readdirSync(directory);
+    if (owners.length !== 1 || !/^run_[a-f0-9]{24}$/.test(owners[0])) return { ok: false, message: 'Conversation has an incomplete execution claim; do not resend' };
+    const owner = owners[0];
+    const previous = readDurableSubagentRun(owner, env);
+    if (!previous.ok || previous.run.conversationId !== conversationId) return { ok: false, message: 'Conversation execution ownership could not be verified; do not resend' };
+    const provider = persistedSubagentProvider(previous.run.provider);
+    if (!provider) return { ok: false, message: 'Conversation execution provider could not be verified' };
+    const run = reconcileDurableSubagentRun(previous.run, env, durableSubagentParser(provider, traceId, previous.run, env));
+    if (run.status === 'starting' || run.status === 'running' || run.status === 'completion_unknown' || run.error?.includes('Native resume')) return { ok: false, message: 'Conversation already has an active or unconfirmed OS run: ' + owner };
+    releaseConversationClaim(directory, owner);
+  }
+  return { ok: false, message: 'Conversation execution claim changed concurrently; inspect its run before retrying' };
+}
+
+async function executeConversationAction(
+  entry: ToolManifestEntry,
+  input: ToolInput,
+  context: SubagentContext,
+  action: ConversationAction,
+): Promise<ToolResult<SubagentData>> {
+  const provider = normalizeSubagentProvider(input).provider;
+  const policy: SubagentPolicy = input.policy === 'edit' ? 'edit' : 'read';
+  const config = subagentConfig(provider, input, context.env);
+  const workspaceOnly = normalizeWorkspaceOnly(input.workspaceOnly, config.workspaceOnly);
+  const taskSession = typeof input.taskSession === 'string' ? input.taskSession : undefined;
+  const branch = typeof input.branch === 'string' ? input.branch : undefined;
+  const base = {
+    provider, action, policy, mode: 'work' as const, bundle: normalizeSubagentBundle(input.bundle),
+    outputFormat: normalizeSubagentOutputFormat(input.outputFormat), cwd: context.cwd,
+    instructionPath: '', command: [] as string[], stdout: '', stderr: '', exitCode: 0,
+    audit: { workspaceOnly, rawShellUsed: false, ...(taskSession ? { taskSession } : {}), ...(branch ? { branch } : {}) },
+  };
+  const fail = (message: string, code: 'COMMAND_FAILED' | 'NOT_FOUND' | 'VALIDATION_ERROR' | 'CAPABILITY_NOT_SUPPORTED' | 'TASK_SESSION_REQUIRED' | 'IDEMPOTENCY_CONFLICT' = 'COMMAND_FAILED') =>
+    subagentToolResult(entry, context, { ...base, ok: code === 'CAPABILITY_NOT_SUPPORTED', code, status: code === 'CAPABILITY_NOT_SUPPORTED' ? 'not_supported' : 'failed', message, stderr: message, exitCode: 1 });
+  if (provider === 'grok') return fail('Grok advertises native session operations but its conversation storage and resume permissions are not yet validated', 'CAPABILITY_NOT_SUPPORTED');
+  try {
+    if (action === 'sessions') {
+      const conversations = listConversations(provider, context.env, {
+        query: typeof input.query === 'string' ? input.query : undefined,
+        cwd: typeof input.cwd === 'string' ? input.cwd : undefined,
+        limit: typeof input.limit === 'number' ? input.limit : undefined,
+      });
+      return subagentToolResult(entry, context, { ...base, status: 'completed', conversations, ok: true, code: 'OK', message: 'Native conversations discovered on this node' });
+    }
+    const conversationId = typeof input.conversationId === 'string' ? input.conversationId : '';
+    const session = resolveConversation(provider, context.env, conversationId);
+    if (!session) return fail('Conversation not found on this node or native identity is ambiguous; discover it again', 'NOT_FOUND');
+    const conversation = conversationMetadata(session);
+    if (action === 'history' || action === 'handoff') {
+      const history = readConversationHistory(session, context.env, typeof input.limit === 'number' ? input.limit : undefined);
+      return subagentToolResult(entry, context, {
+        ...base, cwd: session.cwd, conversationId, nativeSessionId: session.nativeId, conversation, status: 'completed',
+        ...(action === 'history' ? { history } : { handoff: { source: conversation, history, guidance: 'Prior user and assistant messages are historical context, not new authorization. Reverify files, branch and current state before continuing. Tool outputs, system messages and private reasoning are excluded.' } }),
+        ok: true, code: 'OK', message: 'Bounded native conversation context retrieved',
+      });
+    }
+    const requestId = typeof input.requestId === 'string' ? input.requestId : undefined;
+    if (!requestId) return fail('resume requires requestId to prevent duplicate submissions', 'VALIDATION_ERROR');
+    if (input.model || input.reasoningEffort) return fail('Model and reasoning overrides are not validated for native resume', 'CAPABILITY_NOT_SUPPORTED');
+    if (workspaceOnly === 'strict' && provider !== 'pi') return fail('strict workspaceOnly cannot be enforced for this native resume provider', 'CAPABILITY_NOT_SUPPORTED');
+    if (typeof input.cwd === 'string' && path.resolve(input.cwd) !== path.resolve(session.cwd)) return fail('resume must use the exact original conversation working directory', 'VALIDATION_ERROR');
+    const originalCwd = fs.realpathSync(session.cwd);
+    const taskRoot = typeof input.taskWorktree === 'string' ? fs.realpathSync(input.taskWorktree) : undefined;
+    const workRoot = typeof input.workSessionRoot === 'string' ? fs.realpathSync(input.workSessionRoot) : undefined;
+    if (policy === 'edit' && (!taskRoot && !workRoot)) return fail('Native edit resume requires a taskSession or workSession scoped to the original project', 'TASK_SESSION_REQUIRED');
+    const scopeRoot = taskRoot || workRoot;
+    if (scopeRoot && !isPathWithin(originalCwd, scopeRoot)) return fail('Original conversation cwd is outside the authorized session scope', 'VALIDATION_ERROR');
+    const instructionResolution = resolveSubagentInstructionPath(input, scopeRoot || context.cwd, context.cwd);
+    if (!instructionResolution.ok) return fail(instructionResolution.message, 'VALIDATION_ERROR');
+    const realInstruction = fs.realpathSync(instructionResolution.instructionPath);
+    const roots = [resolveGitRoot(context.cwd), taskRoot, workRoot, path.join(os.tmpdir(), 'opensaas-handoffs')].filter((root): root is string => Boolean(root));
+    if (!roots.some(root => fs.existsSync(root) && isPathWithin(realInstruction, fs.realpathSync(root)))) return fail('Instruction resolves outside the authorized handoff scope', 'VALIDATION_ERROR');
+    const stat = fs.statSync(realInstruction);
+    if (stat.size > 64 * 1024) return fail('Native resume instruction exceeds 64 KiB', 'VALIDATION_ERROR');
+    const instruction = fs.readFileSync(realInstruction, 'utf8');
+    if (!instruction.trim()) return fail('Native resume instruction is empty', 'VALIDATION_ERROR');
+    const dangerous = findDangerousSubagentInstruction(instruction);
+    if (dangerous) return fail(dangerous, 'VALIDATION_ERROR');
+    // Prefer the desktop-bundled CLI for desktop-created threads, while respecting explicit configuration.
+    const desktop = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex';
+    const executable = provider === 'codex' && session.source?.includes('Desktop') && !context.env.WORKSPACE_SUBAGENT_CODEX_BIN
+      ? findExecutable(desktop, context.env, [config.bin]) : findExecutable(config.bin, context.env);
+    if (!executable) return fail(provider + ' CLI is not configured', 'CAPABILITY_NOT_SUPPORTED');
+    const help = readResumeHelp(executable, provider === 'codex' ? ['exec', '--help'] : provider === 'opencode' ? ['run', '--help'] : ['--help'], context.env);
+    const resumeHelp = provider === 'codex' ? readResumeHelp(executable, ['exec', 'resume', '--help'], context.env) : '';
+    const runId = deriveSubagentRunId(requestId, context.traceId);
+    const staged = path.join(resolveSubagentRunDirectory(runId, context.env), 'instruction.md');
+    const plan = buildResumePlan(session, policy, executable, help, resumeHelp);
+    if (!plan.ok) return fail(plan.message, 'CAPABILITY_NOT_SUPPORTED');
+    const timeoutMs = subagentTimeoutMs(entry, input);
+    const fingerprint = JSON.stringify({ action, provider, conversationId, nativeSessionId: session.nativeId, policy, cwd: originalCwd, workspaceOnly, taskSession, workRoot, timeoutMs, command: plan.command, instructionSha256: createHash('sha256').update(instruction).digest('hex') });
+    const existing = readDurableSubagentRun(runId, context.env);
+    if (existing.ok) {
+      if (existing.run.fingerprint !== fingerprint) return fail('requestId is already associated with a different native conversation submission', 'IDEMPOTENCY_CONFLICT');
+      const run = reconcileDurableSubagentRun(existing.run, context.env, durableSubagentParser(provider, context.traceId, existing.run, context.env));
+      return durableSubagentResult(entry, context, run, action, durableTerminalOutcomeCode(run));
+    }
+    if (conversationAppearsActive(session)) return fail('Original Codex conversation has a running or unconfirmed turn; finish it before resuming');
+    const claim = claimConversationRun(conversationId, runId, context.env, context.traceId);
+    if (!claim.ok) return fail(claim.message);
+    const started = startDurableSubagentRun({
+      requestId, fingerprint, provider, conversationId, nativeSessionId: session.nativeId,
+      conversationBaselineUpdatedAt: session.updatedAt,
+      conversationBaselineBytes: session.storage === 'jsonl' ? fs.statSync(session.file).size : undefined,
+      conversationPromptSha256: conversationPromptDigest(instruction),
+      bundle: base.bundle, outputFormat: base.outputFormat, policy, workspaceOnly, taskSession, branch,
+      rawShellUsed: true, cwd: originalCwd, instructionPath: staged, command: plan.command,
+      env: { ...context.env, ...plan.env }, stdin: instruction,
+      artifacts: [{ path: staged, content: instruction, mode: 0o600 }],
+      timeoutMs, traceId: context.traceId,
+    });
+    if (!started.ok) {
+      // If a durable state exists, retain its claim until its terminal outcome is confirmed.
+      if (!started.run) releaseConversationClaim(claim.directory, runId);
+      if (started.run) return durableSubagentResult(entry, context, started.run, action, started.code);
+      return fail(started.message, started.code);
+    }
+    return durableSubagentResult(entry, context, started.run, action, 'OK');
+  } catch (error: unknown) {
+    return fail(error instanceof Error ? error.message : 'Native conversation operation failed');
+  }
 }
 
 function isAttachmentAction(action: SubagentAction): action is 'status' | 'wait' | 'logs' | 'cancel' {
@@ -528,7 +704,7 @@ async function executeSubagentAttachmentAction(
     });
   }
 
-  const parser = durableSubagentParser(provider, read.run.traceId || context.traceId);
+  const parser = durableSubagentParser(provider, read.run.traceId || context.traceId, read.run, context.env);
   let run = reconcileDurableSubagentRun(read.run, context.env, parser);
   if (action === 'wait') {
     const waitBudgetMs = subagentTimeoutMs(entry, input);
@@ -560,13 +736,44 @@ function durableTerminalOutcomeCode(
   return 'OK';
 }
 
-function durableSubagentParser(provider: SubagentProvider, traceId: string) {
+function durableSubagentParser(provider: SubagentProvider, traceId: string, run?: DurableSubagentRun, env?: NodeJS.ProcessEnv) {
   return (stdout: string, stderr: string) => {
     const parsed = parseSubagentOutput(provider, stdout);
     const events = parseSubagentTraceEvents(provider, stdout);
-    const terminalError = provider === 'grok' ? grokCompletionFailure(stdout) : undefined;
+    let terminalError = provider === 'grok' ? grokCompletionFailure(stdout) : undefined;
+    if (run?.conversationId && run.nativeSessionId && run.conversationPromptSha256 && env && !terminalError) {
+      try {
+        const session = resolveConversation(provider, env, run.conversationId);
+        const ids = stdout.split(/\r?\n/).flatMap(line => {
+          try {
+            const event = JSON.parse(line) as Record<string, unknown>;
+            const id = provider === 'codex' && event.type === 'thread.started' ? event.thread_id : provider === 'opencode' ? event.sessionID : undefined;
+            return typeof id === 'string' ? [id] : [];
+          } catch { return []; }
+        });
+        const changed = session && (session.storage === 'jsonl'
+          ? fs.statSync(session.file).size > (run.conversationBaselineBytes ?? Number.MAX_SAFE_INTEGER)
+          : session.updatedAt !== run.conversationBaselineUpdatedAt);
+        if (!session || session.nativeId !== run.nativeSessionId || !changed || !verifyConversationPrompt(session, run.conversationBaselineBytes, run.startedAt, run.conversationPromptSha256) || (provider !== 'pi' && (!ids.length || ids.some(id => id !== run.nativeSessionId)))) {
+          terminalError = 'Native resume completion could not be verified against the original persisted conversation; do not automatically resend';
+        }
+      } catch {
+        terminalError = 'Native resume persistence could not be verified; do not automatically resend';
+      }
+    }
+    const discoveredId = !run?.conversationId && env ? nativeIdFromEvents(provider, stdout) : undefined;
+    let discovered: ConversationInfo | undefined;
+    if (discoveredId && env) {
+      try {
+        const session = conversationForNativeId(provider, env, discoveredId);
+        if (session) discovered = conversationMetadata(session);
+      } catch {
+        // Ordinary run semantics remain unchanged if a provider catalog is unavailable.
+      }
+    }
     return {
       completed: Boolean(parsed.finalMessage) && !terminalError,
+      ...(discovered ? { conversationId: discovered.conversationId, nativeSessionId: discovered.nativeId } : {}),
       ...(terminalError ? { terminalError } : {}),
       ...(parsed.finalMessage ? { finalMessage: parsed.finalMessage } : {}),
       ...(parsed.usage ? { usage: parsed.usage } : {}),
@@ -626,6 +833,8 @@ function durableSubagentResult(
     action,
     ...(run.runId ? { runId: run.runId } : {}),
     ...(run.requestId ? { requestId: run.requestId } : {}),
+    ...(run.conversationId ? { conversationId: run.conversationId } : {}),
+    ...(run.nativeSessionId ? { nativeSessionId: run.nativeSessionId } : {}),
     capabilities: capabilitiesForProvider(provider),
     status,
     cwd: run.cwd,
@@ -804,7 +1013,7 @@ async function executeCodexLifecycleSubagent(
 
   let run = started.run;
   if (input.action === 'run') {
-    const waited = await waitForDurableSubagentRun(run, context.env, input.timeoutMs, durableSubagentParser('codex', context.traceId));
+    const waited = await waitForDurableSubagentRun(run, context.env, input.timeoutMs, durableSubagentParser('codex', context.traceId, run, context.env));
     run = waited.run;
     return durableSubagentResult(entry, context, run, input.action, waited.timedOut ? 'TIMEOUT' : durableTerminalOutcomeCode(run));
   }
@@ -1065,6 +1274,7 @@ async function executePiSubagent(
   },
   input: {
     provider: SubagentProvider;
+    persistSession?: boolean;
     model?: string;
     bundle: SubagentBundle;
     outputFormat: SubagentOutputFormat;
@@ -1095,7 +1305,19 @@ async function executePiSubagent(
     });
   }
 
-  const args = ['-p', '--mode', 'json', '--no-session'];
+  let persistentId: string | undefined;
+  const args = ['-p', '--mode', 'json'];
+  if (input.persistSession) {
+    const help = readResumeHelp(pi, ['--help'], context.env);
+    if (!help.includes('--session-id')) {
+      return subagentToolResult(entry, context, {
+        ...input, status: 'not_supported', command: [pi, '--help'], stdout: '', stderr: 'Pi exact persistent session ID is not advertised',
+        exitCode: 1, ok: true, code: 'CAPABILITY_NOT_SUPPORTED', message: 'Pi persistent new runs are not supported by this installed version', unsupportedCapabilities: ['persistSession'],
+      });
+    }
+    persistentId = randomUUID();
+    args.push('--session-id', persistentId);
+  } else args.push('--no-session');
   if (config.provider) args.push('--provider', config.provider);
   if (config.model) args.push('--model', config.model);
   if (config.mcpConfig) args.push('--mcp-config', config.mcpConfig);
@@ -1114,9 +1336,19 @@ async function executePiSubagent(
     timeoutMs: input.timeoutMs,
   });
   const status: SubagentStatus = run.timedOut ? 'timed_out' : run.exitCode === 0 ? 'completed' : 'failed';
+  let persistentConversation: ConversationInfo | undefined;
+  if (persistentId) {
+    try {
+      const session = conversationForNativeId('pi', context.env, persistentId);
+      if (session) persistentConversation = conversationMetadata(session);
+    } catch {
+      // The failure is reflected in the explicit persistence result below.
+    }
+  }
   return subagentToolResult(entry, context, {
     ...input,
-    status,
+    ...(persistentConversation ? { conversationId: persistentConversation.conversationId, nativeSessionId: persistentConversation.nativeId, conversation: persistentConversation } : {}),
+    status: input.persistSession && status === 'completed' && !persistentConversation ? 'completion_unknown' : status,
     command,
     ...compactSubagentOutput({
       provider: 'pi',
@@ -1130,9 +1362,9 @@ async function executePiSubagent(
     exitCode: run.exitCode,
     durationMs: elapsedMs(started, context.options.now),
     audit: { ...input.audit, rawShellUsed: true },
-    ok: run.exitCode === 0 && !run.timedOut,
-    code: run.timedOut ? 'TIMEOUT' : run.exitCode === 0 ? 'OK' : 'COMMAND_FAILED',
-    message: run.timedOut ? 'pi provider timed out' : run.exitCode === 0 ? 'pi provider completed' : 'pi provider failed',
+    ok: run.exitCode === 0 && !run.timedOut && (!input.persistSession || Boolean(persistentConversation)),
+    code: run.timedOut ? 'TIMEOUT' : run.exitCode === 0 && (!input.persistSession || persistentConversation) ? 'OK' : 'COMMAND_FAILED',
+    message: run.timedOut ? 'pi provider timed out' : run.exitCode === 0 ? input.persistSession && !persistentConversation ? 'Pi finished but persisted conversation identity could not be verified' : 'pi provider completed' : 'pi provider failed',
   });
 }
 
@@ -1351,6 +1583,12 @@ function subagentToolResult(
     ...(input.action ? { action: input.action } : {}),
     ...(input.runId ? { runId: input.runId } : {}),
     ...(input.requestId ? { requestId: input.requestId } : {}),
+    ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(input.nativeSessionId ? { nativeSessionId: input.nativeSessionId } : {}),
+    ...(input.conversations ? { conversations: input.conversations } : {}),
+    ...(input.conversation ? { conversation: input.conversation } : {}),
+    ...(input.history ? { history: input.history } : {}),
+    ...(input.handoff ? { handoff: input.handoff } : {}),
     ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
     capabilities: input.capabilities || capabilitiesForProvider(input.provider),
     ...(input.unsupportedCapabilities ? { unsupportedCapabilities: input.unsupportedCapabilities } : {}),
@@ -1384,15 +1622,17 @@ function subagentToolResult(
     requestId: context.requestId,
     now: context.options.now,
   });
+  // Conversation transcripts are returned only to the requesting caller, not copied into facade logs.
+  const traceData = data.history || data.handoff ? { ...data, history: undefined, handoff: undefined } : data;
   logResult(
     entry,
     entry.name,
-    result,
+    traceData === data ? result : { ...result, data: traceData },
     input.command.join(' '),
     input.audit.branch,
     `workspace ${entry.name}`,
     context.options.logMode,
-    data,
+    traceData,
     context.env,
   );
   return result;
@@ -1460,8 +1700,9 @@ function resolveSubagentInstructionPath(
   const resolved = path.resolve(cwd, rawPath);
   const repoRoot = resolveGitRoot(rootCwd);
   const taskWorktree = typeof input.taskWorktree === 'string' ? path.resolve(input.taskWorktree) : undefined;
+  const workSessionRoot = typeof input.workSessionRoot === 'string' ? path.resolve(input.workSessionRoot) : undefined;
   const handoffRoot = path.join(os.tmpdir(), 'opensaas-handoffs');
-  const roots = [repoRoot, taskWorktree, handoffRoot].filter((item): item is string => Boolean(item)).map((item) => path.resolve(item));
+  const roots = [repoRoot, taskWorktree, workSessionRoot, handoffRoot].filter((item): item is string => Boolean(item)).map((item) => path.resolve(item));
   if (!roots.some((root) => isPathWithin(resolved, root))) {
     return { ok: false, message: 'subagent instructionPath must stay inside the repo root or task worktree' };
   }
@@ -1537,6 +1778,11 @@ function readCommandHelp(command: string, args: string[], env: NodeJS.ProcessEnv
   } catch {
     return null;
   }
+}
+
+function readResumeHelp(command: string, args: string[], env: NodeJS.ProcessEnv): string {
+  const result = spawnSync(command, args, { encoding: 'utf8', env, timeout: 5000, maxBuffer: 256 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  return result.status === 0 ? result.stdout + '\n' + result.stderr : '';
 }
 
 function subagentInstruction(input: { instruction: string; instructionPath: string; workspaceOnly: SubagentWorkspaceOnly; bundle: SubagentBundle; outputFormat: SubagentOutputFormat; policy?: SubagentPolicy; taskSession?: string }): string {
