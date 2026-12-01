@@ -1,0 +1,16 @@
+{
+  "area": "os-subagent-conversations",
+  "stream": "stream/os-subagent-conversations",
+  "taskBranch": "task/os-subagent-conversations/publish-verified-native-subagent-conversation-interoperability",
+  "baseBranch": "stream/os-subagent-conversations",
+  "sourceBranch": "stream/os-subagent-conversations",
+  "startFrom": "stream",
+  "prNumber": 2835,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2835",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-subagent-conversations-publish-verified-native-subagent-conversation-interoperability",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_6b24c0f7dd52",
+  "tmuxSession": "opensaas-os-subagent-conversations-publish-verified-native-subagent-conversation-in-6b24c0f7",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-subagent-conversations-publish-verified-native-subagent-conversation-interoperability/.task/session.json",
+  "createdAt": "2026-12-01T18:48:02.975Z"
+}

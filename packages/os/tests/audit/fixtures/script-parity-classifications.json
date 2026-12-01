@@ -1299,6 +1299,10 @@
       "status": "os-only-intentional",
       "reason": "Protects OS computer-use payloads in buffered and durable Codex provider logs."
     },
+    "scripts/lib/subagent/conversation.ts": {
+      "status": "os-only-intentional",
+      "reason": "OS-owned native provider conversation discovery, bounded history, and exact-session resume capability validation; no deprecated workspace counterpart is needed."
+    },
     "scripts/lib/subagent/lifecycle.ts": {
       "status": "os-only-needs-review",
       "reason": "scripts/lib/subagent/lifecycle.ts exists only in the Consuelo OS script inventory; keep it under explicit parity review until standalone-only ownership is documented as intentional or reconciled."
