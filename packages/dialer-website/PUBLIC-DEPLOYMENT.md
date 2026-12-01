@@ -16,6 +16,8 @@ The OS docs Worker uses an internal service binding to the original docs Worker 
 
 Run `bun packages/dialer-website/scripts/release-public-sites.mjs --surface website` or `--surface docs` with the phase environment set. This builds only. Add `--preview --deploy` to deploy route-free previews; preview Workers have distinct names. CI deployment requires scoped Cloudflare tokens. Pages uses `CLOUDFLARE_PAGES_API_TOKEN`; Workers uses `CLOUDFLARE_API_TOKEN`.
 
+Production website deployments require `PUBLIC_POSTHOG_KEY`, the publishable US PostHog project token (`phc_...`), from the GitHub Actions `consuelo / production` environment. Both the mounted OS site and primary Dialer site use this same configured project; filter reporting by page host. The release script rejects a missing/invalid token and validates the compiled homepage before each production upload. Build-only and isolated preview runs may omit the token. Never substitute a personal API key or commit credential values. Use the active-phase release script rather than the obsolete direct legacy Pages deploy path.
+
 Validate previews with `node packages/dialer-website/scripts/test-public-mounts.mjs`; origin overrides let the same browser contract check the real OS namespaces after activation. The production Dialer browser contract uses `PUBLIC_SITE_CHANNEL=production`.
 
 ## Phased activation and rollback

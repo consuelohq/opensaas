@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+  "events": [
+    {
+      "id": "fff268ab-6312-419c-b90c-2c53280f0b05",
+      "occurred_at": "2026-12-01T17:46:17.236Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/dialer-website/scripts/release-public-sites.mjs",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "cc657c0f-286c-455b-ac5e-5639d0c870b9",
+      "occurred_at": "2026-12-01T17:46:23.303Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/dialer-website/public/_headers",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "128dde99-c5b3-4f0d-8cef-522959ea4e2b",
+      "occurred_at": "2026-12-01T17:46:23.453Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/dialer-website/src/config/analytics.ts",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "b053adc5-63d2-4fcf-a0f8-0fa0a33a65a1",
+      "occurred_at": "2026-12-01T17:46:24.274Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/dialer-website/AGENTS.md",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "e94bd968-7ca3-482a-8139-05dfef36e56b",
+      "occurred_at": "2026-12-01T17:46:43.263Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/workspace/tests/website-deploy.test.js",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "345e57e0-1b64-4951-9d25-06a10417a0d0",
+      "occurred_at": "2026-12-01T17:46:43.497Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": ".github/workflows/consuelo-production-release.yaml",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "47862cb8-075f-48da-a33f-edd49ef468e7",
+      "occurred_at": "2026-12-01T17:47:01.880Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/os/scripts/production-release-plan.ts",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    },
+    {
+      "id": "1ffe6d7f-a201-416a-828c-c1d6f34534e3",
+      "occurred_at": "2026-12-01T17:47:02.011Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": ".github/workflows/consuelo-production-release.yaml",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/website/persist-production-posthog-website-analytics-across-deployments",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/website/persist-production-posthog-website-analytics-across-deployments"
+      }
+    }
+  ],
+  "hypotheses": [],
+  "updated_at": "2026-12-01T17:47:02.121Z"
+}

@@ -97,6 +97,7 @@ test('GitHub Actions production release uses dedicated Cloudflare credentials fo
   expect(workflow).toContain("needs.deploy-website.result == 'skipped'");
   expect(workflow).toContain('bun packages/dialer-website/scripts/release-public-sites.mjs --surface docs --deploy');
   expect(workflow).toContain('bun packages/dialer-website/scripts/release-public-sites.mjs --surface website --deploy');
+  expect(workflow).toContain('PUBLIC_POSTHOG_KEY: ${{ vars.PUBLIC_POSTHOG_KEY }}');
   expect(workflow).toContain('bun install --global wrangler@4.105.0');
   expect(workflow).toContain('bun run os:release');
   expect(workflow).toContain('bun run os:release -- --device-auth-only');

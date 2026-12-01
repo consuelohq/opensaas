@@ -1,0 +1,399 @@
+{
+  "result": "pass",
+  "publishValid": true,
+  "mode": "full",
+  "branch": "task/website/persist-production-posthog-website-analytics-across-deployments",
+  "base": "origin/main",
+  "headSha": "1a3c70378045a596aa98e7333bbb447569bfe398",
+  "changeHash": "62d38e11af58656487e599713ae0651c011731169ce37a867af2d87ead989fd1",
+  "changedFiles": [
+    ".github/workflows/consuelo-production-release.yaml",
+    "packages/dialer-website/PUBLIC-DEPLOYMENT.md",
+    "packages/dialer-website/scripts/release-public-sites.mjs",
+    "packages/dialer-website/tests/public-release.test.ts",
+    "packages/workspace/tests/website-deploy.test.js"
+  ],
+  "verifiedAt": "2026-12-01T17:50:29.209Z",
+  "review": {
+    "skipped": false,
+    "passed": true,
+    "status": 0
+  },
+  "testSelection": {
+    "skipped": false,
+    "passed": true,
+    "status": 0,
+    "data": {
+      "kind": "selection",
+      "passed": true,
+      "changedFiles": [
+        ".github/workflows/consuelo-production-release.yaml",
+        ".task/tasks/website/persist-production-posthog-website-analytics-across-deployments.json",
+        ".task/website/persist-production-posthog-website-analytics-across-deployments/evidence-log.json",
+        ".task/website/persist-production-posthog-website-analytics-across-deployments/read-log.json",
+        ".task/website/persist-production-posthog-website-analytics-across-deployments/workpad.md",
+        "packages/dialer-website/PUBLIC-DEPLOYMENT.md",
+        "packages/dialer-website/scripts/release-public-sites.mjs",
+        "packages/dialer-website/tests/public-release.test.ts",
+        "packages/workspace/tests/website-deploy.test.js"
+      ],
+      "matchedRules": [
+        {
+          "id": "os-release-surface-freshness",
+          "critical": true,
+          "exclusive": true,
+          "reason": "OS release orchestration, GitHub CLI resolution, signed runtime publication/promotion, exact local update handoff, default workspace-shell snapshots, and Workspace Edge migrations must prove the focused freshness path without selecting unrelated package-wide OS tests.",
+          "matchedFiles": [
+            "packages/workspace/tests/website-deploy.test.js"
+          ],
+          "origin": "explicit"
+        },
+        {
+          "id": "dialer-website-package",
+          "critical": true,
+          "reason": "The independently Bun-owned Dialer website must install its locked dependencies, materialize brand assets and prove its rendered navigation, pricing and isolated preview boundary.",
+          "matchedFiles": [
+            "packages/dialer-website/PUBLIC-DEPLOYMENT.md",
+            "packages/dialer-website/scripts/release-public-sites.mjs",
+            "packages/dialer-website/tests/public-release.test.ts"
+          ],
+          "origin": "explicit"
+        },
+        {
+          "id": "public-production-release-isolation",
+          "critical": true,
+          "exclusive": true,
+          "reason": "Website and docs release changes must preserve the existing Dialer release classifier and keep unrelated pushes from redeploying OS authentication; manual release and MCP security controls remain explicit.",
+          "matchedFiles": [
+            ".github/workflows/consuelo-production-release.yaml"
+          ],
+          "origin": "explicit"
+        }
+      ],
+      "selectedSuites": [
+        {
+          "name": "OS release freshness contracts",
+          "command": [
+            "bun",
+            "--cwd",
+            "packages/os",
+            "test",
+            "tests/os-device-authority-release-contract.test.ts",
+            "tests/distribution/release-channel-workflows.test.ts",
+            "tests/production-release-mcp-security.test.ts",
+            "tests/distribution/release-channels.test.ts",
+            "tests/github-cli-resolution.test.ts",
+            "tests/release-orchestrator.test.ts",
+            "tests/release-immutable.test.ts",
+            "tests/release-operation.test.ts",
+            "tests/release-local-platform-bundle.test.ts",
+            "tests/release-script-promotion-correlation.test.ts",
+            "tests/release-promotion-dispatch-lock.test.ts",
+            "tests/release-script-security.test.ts",
+            "tests/release-tool-surface.test.ts"
+          ],
+          "ruleId": "os-release-surface-freshness",
+          "critical": true
+        },
+        {
+          "name": "Workspace production release contracts",
+          "command": [
+            "bun",
+            "x",
+            "vitest",
+            "run",
+            "packages/workspace/tests/website-deploy.test.js"
+          ],
+          "ruleId": "os-release-surface-freshness",
+          "critical": true
+        },
+        {
+          "name": "Workspace Edge release dry run",
+          "command": [
+            "bun",
+            "run",
+            "os:release-workspace-edge",
+            "--",
+            "--dry-run"
+          ],
+          "ruleId": "os-release-surface-freshness",
+          "critical": true
+        },
+        {
+          "name": "Dialer website dependency prerequisite",
+          "command": [
+            "bun",
+            "install",
+            "--cwd",
+            "packages/dialer-website",
+            "--frozen-lockfile",
+            "--ignore-scripts"
+          ],
+          "ruleId": "dialer-website-package",
+          "critical": true
+        },
+        {
+          "name": "Dialer website build",
+          "command": [
+            "bun",
+            "run",
+            "--cwd",
+            "packages/dialer-website",
+            "build"
+          ],
+          "ruleId": "dialer-website-package",
+          "critical": true
+        },
+        {
+          "name": "Dialer website delivery contracts",
+          "command": [
+            "bun",
+            "test",
+            "packages/dialer-website/tests/marketing-contract.test.ts"
+          ],
+          "ruleId": "dialer-website-package",
+          "critical": true
+        },
+        {
+          "name": "Dialer website rendered browser contracts",
+          "command": [
+            "bun",
+            "run",
+            "--cwd",
+            "packages/dialer-website",
+            "test:browser"
+          ],
+          "ruleId": "dialer-website-package",
+          "critical": true
+        },
+        {
+          "name": "Public production release isolation contracts",
+          "command": [
+            "bun",
+            "x",
+            "vitest",
+            "run",
+            "packages/os/tests/production-release-plan.test.ts",
+            "packages/workspace/tests/docs-production-release.test.js",
+            "packages/workspace/tests/website-deploy.test.js",
+            "packages/workspace/tests/github-workflow-policy.test.js"
+          ],
+          "ruleId": "public-production-release-isolation",
+          "critical": true
+        },
+        {
+          "name": "Preserved MCP production release security contracts",
+          "command": [
+            "bun",
+            "--cwd",
+            "packages/os",
+            "test",
+            "tests/production-release-mcp-security.test.ts"
+          ],
+          "ruleId": "public-production-release-isolation",
+          "critical": true
+        }
+      ],
+      "level": "pass",
+      "zeroSuiteReason": null,
+      "platform": "darwin",
+      "run": true,
+      "runResults": [
+        {
+          "name": "OS release freshness contracts",
+          "command": [
+            "bun",
+            "--cwd",
+            "packages/os",
+            "test",
+            "tests/os-device-authority-release-contract.test.ts",
+            "tests/distribution/release-channel-workflows.test.ts",
+            "tests/production-release-mcp-security.test.ts",
+            "tests/distribution/release-channels.test.ts",
+            "tests/github-cli-resolution.test.ts",
+            "tests/release-orchestrator.test.ts",
+            "tests/release-immutable.test.ts",
+            "tests/release-operation.test.ts",
+            "tests/release-local-platform-bundle.test.ts",
+            "tests/release-script-promotion-correlation.test.ts",
+            "tests/release-promotion-dispatch-lock.test.ts",
+            "tests/release-script-security.test.ts",
+            "tests/release-tool-surface.test.ts"
+          ],
+          "cwd": ".",
+          "ruleId": "os-release-surface-freshness",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 1705,
+          "outputTail": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv4.1.5 \u001b[39m\u001b[90m/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments/packages/os\u001b[39m\n\n \u001b[32m✓\u001b[39m tests/release-script-promotion-correlation.test.ts \u001b[2m(\u001b[22m\u001b[2m7 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 4\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-immutable.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 14\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-orchestrator.test.ts \u001b[2m(\u001b[22m\u001b[2m14 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 14\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/distribution/release-channel-workflows.test.ts \u001b[2m(\u001b[22m\u001b[2m9 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 50\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/distribution/release-channels.test.ts \u001b[2m(\u001b[22m\u001b[2m25 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 50\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-operation.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 107\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-script-security.test.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 4\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/github-cli-resolution.test.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 2\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-local-platform-bundle.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 2\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/production-release-mcp-security.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 3\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-promotion-dispatch-lock.test.ts \u001b[2m(\u001b[22m\u001b[2m7 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 236\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/release-tool-surface.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 85\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/os-device-authority-release-contract.test.ts \u001b[2m(\u001b[22m\u001b[2m18 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 773\u001b[2mms\u001b[22m\u001b[39m\n     \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m should stop release before remote mutation when readiness fails \u001b[33m 441\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m13 passed\u001b[39m\u001b[22m\u001b[90m (13)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m105 passed\u001b[39m\u001b[22m\u001b[90m (105)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:48:39\n\u001b[2m   Duration \u001b[22m 1.29s\u001b[2m (transform 1.16s, setup 138ms, import 1.34s, tests 1.34s, environment 1ms)\u001b[22m\n\n$ vitest run tests/os-device-authority-release-contract.test.ts tests/distribution/release-channel-workflows.test.ts tests/production-release-mcp-security.test.ts tests/distribution/release-channels.test.ts tests/github-cli-resolution.test.ts tests/release-orchestrator.test.ts tests/release-immutable.test.ts tests/release-operation.test.ts tests/release-local-platform-bundle.test.ts tests/release-script-promotion-correlation.test.ts tests/release-promotion-dispatch-lock.test.ts tests/release-script-security.test.ts tests/release-tool-surface.test.ts\n"
+        },
+        {
+          "name": "Workspace production release contracts",
+          "command": [
+            "bun",
+            "x",
+            "vitest",
+            "run",
+            "packages/workspace/tests/website-deploy.test.js"
+          ],
+          "cwd": ".",
+          "ruleId": "os-release-surface-freshness",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 396,
+          "outputTail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.0.18 \u001b[39m\u001b[90m/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments\u001b[39m\n\n \u001b[32m✓\u001b[39m packages/workspace/tests/website-deploy.test.js \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 123\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:48:41\n\u001b[2m   Duration \u001b[22m 205ms\u001b[2m (transform 10ms, setup 0ms, import 15ms, tests 123ms, environment 0ms)\u001b[22m\n\n"
+        },
+        {
+          "name": "Workspace Edge release dry run",
+          "command": [
+            "bun",
+            "run",
+            "os:release-workspace-edge",
+            "--",
+            "--dry-run"
+          ],
+          "cwd": ".",
+          "ruleId": "os-release-surface-freshness",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 1250,
+          "outputTail": "release=consuelo-workspace-edge\n$ bun run --cwd packages/os cloudflare:workspace-edge:deploy:dry-run\n\n ⛅️ wrangler 4.114.0\n────────────────────\n\nCloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md\nTotal Upload: 245.03 KiB / gzip: 53.37 KiB\nYour Worker has access to the following bindings:\nBinding                                                                                                              Resource            \nenv.OS_DEVICE_AUTHORITY (OsDeviceGrantDurableObject, defined in consuelo-os-device-authority)                        Durable Object      \nenv.WORKSPACE_ROUTE_REGISTRY (consuelo-workspace-route-registry)                                                     D1 Database         \nenv.SITES_SNAPSHOTS (consuelo-sites-snapshots)                                                                       R2 Bucket           \nenv.OS_SEMANTIC_EMBEDDING_RATE_LIMITER (600 requests/60s)                                                            Rate Limit          \nenv.OS_SEMANTIC_EMBEDDING_IP_RATE_LIMITER (1200 requests/60s)                                                        Rate Limit          \n\n--dry-run: exiting now.\nConsuelo Workspace Edge dry run complete\n$ bun packages/workspace/scripts/os-release-workspace-edge.ts --dry-run\n$ wrangler deploy --config cloudflare/workspace-edge/wrangler.toml --dry-run\n"
+        },
+        {
+          "name": "Dialer website dependency prerequisite",
+          "command": [
+            "bun",
+            "install",
+            "--cwd",
+            "packages/dialer-website",
+            "--frozen-lockfile",
+            "--ignore-scripts"
+          ],
+          "cwd": ".",
+          "ruleId": "dialer-website-package",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 73,
+          "outputTail": "bun install v1.3.14 (0d9b296a)\n\nChecked 690 installs across 803 packages (no changes) [67.00ms]\n"
+        },
+        {
+          "name": "Dialer website build",
+          "command": [
+            "bun",
+            "run",
+            "--cwd",
+            "packages/dialer-website",
+            "build"
+          ],
+          "cwd": ".",
+          "ruleId": "dialer-website-package",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 6083,
+          "outputTail": "\n\u001b[7m  \u001b[0m \u001b[93m              ~~~~~~~~~~~\u001b[0m\n\n\u001b[96mtests/direct-checkout.test.ts\u001b[0m:\u001b[93m74\u001b[0m:\u001b[93m5\u001b[0m - \u001b[93mwarning\u001b[0m\u001b[90m ts(80007): \u001b[0m'await' has no effect on the type of this expression.\n\n\u001b[7m 74\u001b[0m     await expect(\n\u001b[7m   \u001b[0m \u001b[93m    ~~~~~~~~~~~~~\u001b[0m\n\u001b[7m 75\u001b[0m       createStripeRedirect(selection, {\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[7m...\u001b[0m \n\u001b[7m 87\u001b[0m       }),\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~~\u001b[0m\n\u001b[7m 88\u001b[0m     ).rejects.toThrow();\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[96mtests/direct-checkout.test.ts\u001b[0m:\u001b[93m63\u001b[0m:\u001b[93m5\u001b[0m - \u001b[93mwarning\u001b[0m\u001b[90m ts(80007): \u001b[0m'await' has no effect on the type of this expression.\n\n\u001b[7m 63\u001b[0m     await expect(\n\u001b[7m   \u001b[0m \u001b[93m    ~~~~~~~~~~~~~\u001b[0m\n\u001b[7m 64\u001b[0m       createStripeRedirect(\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[7m...\u001b[0m \n\u001b[7m 67\u001b[0m       ),\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~\u001b[0m\n\u001b[7m 68\u001b[0m     ).rejects.toThrow();\n\u001b[7m   \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[96mtests/direct-checkout.test.ts\u001b[0m:\u001b[93m59\u001b[0m:\u001b[93m5\u001b[0m - \u001b[93mwarning\u001b[0m\u001b[90m ts(80007): \u001b[0m'await' has no effect on the type of this expression.\n\n\u001b[7m59\u001b[0m     await expect(\n\u001b[7m  \u001b[0m \u001b[93m    ~~~~~~~~~~~~~\u001b[0m\n\u001b[7m60\u001b[0m       createStripeRedirect(selection, { storage, send }),\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[7m61\u001b[0m     ).rejects.toThrow();\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[96mtests/direct-checkout.test.ts\u001b[0m:\u001b[93m42\u001b[0m:\u001b[93m5\u001b[0m - \u001b[93mwarning\u001b[0m\u001b[90m ts(80007): \u001b[0m'await' has no effect on the type of this expression.\n\n\u001b[7m42\u001b[0m     await expect(\n\u001b[7m  \u001b[0m \u001b[93m    ~~~~~~~~~~~~~\u001b[0m\n\u001b[7m43\u001b[0m       createStripeRedirect(selection, { storage, send }),\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[7m44\u001b[0m     ).rejects.toThrow('NETWORK_TIMEOUT');\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[96mtests/direct-checkout.test.ts\u001b[0m:\u001b[93m39\u001b[0m:\u001b[93m5\u001b[0m - \u001b[93mwarning\u001b[0m\u001b[90m ts(80007): \u001b[0m'await' has no effect on the type of this expression.\n\n\u001b[7m39\u001b[0m     await expect(\n\u001b[7m  \u001b[0m \u001b[93m    ~~~~~~~~~~~~~\u001b[0m\n\u001b[7m40\u001b[0m       createStripeRedirect(selection, { storage, send }),\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\u001b[7m41\u001b[0m     ).rejects.toThrow('NETWORK_TIMEOUT');\n\u001b[7m  \u001b[0m \u001b[93m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\u001b[0m\n\nResult (64 files): \n- 0 errors\n- 0 warnings\n- 7 hints\n\n12:48:47 [types] Generated 18ms\n12:48:47 [build] output: \"static\"\n12:48:47 [build] mode: \"static\"\n12:48:47 [build] directory: /Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments/packages/dialer-website/dist/\n12:48:47 [build] Collecting build info...\n12:48:47 [build] ✓ Completed in 33ms.\n12:48:47 [build] Building static entrypoints...\n12:48:48 [vite] ✓ built in 834ms\n12:48:48 [vite] ✓ built in 400ms\n12:48:48 [build] Rearranging server assets...\n\n generating static routes \n12:48:48   ├─ /404.html (+17ms) \n12:48:48   ├─ /calls/api/integrations/oauth/callback/index.html (+1ms) \n12:48:48   ├─ /contact/index.html (+1ms) \n12:48:48   ├─ /demo/workspace/index.html (+1ms) \n12:48:48   ├─ /demo/index.html (+1ms) \n12:48:48   ├─ /get-started/index.html (+1ms) \n12:48:48   ├─ /pricing/index.html (+4ms) \n12:48:48   ├─ /privacy/index.html (+1ms) \n12:48:48   ├─ /robots.txt (+1ms) \n12:48:48   ├─ /support/index.html (+1ms) \n12:48:48   ├─ /terms/index.html (+1ms) \n12:48:48   ├─ /index.html (+1ms) \n12:48:48 ✓ Completed in 47ms.\n\n12:48:48 [build] ✓ Completed in 1.31s.\n12:48:48 [@astrojs/sitemap] `sitemap-index.xml` created at `dist`\n12:48:48 [build] 11 page(s) built in 1.35s\n12:48:48 [build] Complete!\n$ bun scripts/materialize-public-assets.ts && astro check && astro build\nBrowserslist: browsers data (caniuse-lite) is 10 months old. Please run:\n  npx update-browserslist-db@latest\n  Why you should do it regularly: https://github.com/browserslist/update-db#readme\n"
+        },
+        {
+          "name": "Dialer website delivery contracts",
+          "command": [
+            "bun",
+            "test",
+            "packages/dialer-website/tests/marketing-contract.test.ts"
+          ],
+          "cwd": ".",
+          "ruleId": "dialer-website-package",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 70,
+          "outputTail": "bun test v1.3.14 (0d9b296a)\n\npackages/dialer-website/tests/marketing-contract.test.ts:\n(pass) Dialer marketing delivery > redirects legacy device login to the canonical OS authority without duplicating its UI [0.09ms]\n(pass) Dialer marketing delivery > preserves the legacy OS feed URL when Dialer owns the root [0.03ms]\n(pass) Dialer marketing delivery > preserves every displaced static OS page through the migration map [1.22ms]\n(pass) Dialer marketing delivery > publishes product-owned sitemaps without authentication or OS URLs [0.41ms]\n(pass) Dialer marketing delivery > publishes paid product metadata without an inherited free offer [0.15ms]\n(pass) Dialer marketing delivery > restores the current pricing share image from committed source bytes [23.21ms]\n(pass) Dialer marketing delivery > ships decodable generated application icons [0.47ms]\n(pass) Dialer marketing delivery > has its own package and an isolated preview deployment [0.67ms]\n(pass) Dialer marketing delivery > renders the Dialer funnel without OS installation or authentication links [0.12ms]\n(pass) Dialer marketing delivery > renders four approved launch plans and a plan-specific setup journey [0.26ms]\n(pass) Dialer marketing delivery > ships real destinations for public navigation and a preview indexing boundary [0.62ms]\n\n 11 pass\n 0 fail\n 82 expect() calls\nRan 11 tests across 1 file. [62.00ms]\n"
+        },
+        {
+          "name": "Dialer website rendered browser contracts",
+          "command": [
+            "bun",
+            "run",
+            "--cwd",
+            "packages/dialer-website",
+            "test:browser"
+          ],
+          "cwd": ".",
+          "ruleId": "dialer-website-package",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 99550,
+          "outputTail": "{\"viewport\":\"320x568\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"375x812\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"430x932\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"568x320\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"667x375\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"768x1024\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"1024x768\",\"passed\":true,\"cloudImages\":8}\n{\"viewport\":\"1440x960\",\"passed\":true,\"cloudImages\":8}\n{\"flow\":\"all-plan-setup\",\"plans\":4,\"billingPeriods\":2,\"cases\":8}\n{\"flow\":\"interaction-lifecycle\",\"persistedCycles\":2,\"terminalCleanup\":\"pass\",\"cloudMotion\":\"finite\",\"sectionAnalytics\":\"pass\",\"analyticsExternalRequests\":0}\n{\"flow\":\"pricing-to-setup\",\"querySafety\":\"pass\",\"internalLinks\":113,\"motion\":\"pass\",\"artifacts\":\"/tmp/consuelo-dialer-website-browser\"}\n{\"cleanup\":\"closing browser\"}\n{\"cleanup\":\"closing server\"}\n{\"cleanup\":\"complete\"}\n{\"width\":375,\"height\":812,\"result\":\"passed\",\"frameRequests\":12,\"screenshots\":\"/tmp/consuelo-dialer-interactive-demo\"}\n{\"width\":768,\"height\":1024,\"result\":\"passed\",\"frameRequests\":12,\"screenshots\":\"/tmp/consuelo-dialer-interactive-demo\"}\n{\"width\":1440,\"height\":900,\"result\":\"passed\",\"frameRequests\":12,\"screenshots\":\"/tmp/consuelo-dialer-interactive-demo\"}\n$ node scripts/test-marketing-browser.mjs && node scripts/test-demo-browser.mjs\n"
+        },
+        {
+          "name": "Public production release isolation contracts",
+          "command": [
+            "bun",
+            "x",
+            "vitest",
+            "run",
+            "packages/os/tests/production-release-plan.test.ts",
+            "packages/workspace/tests/docs-production-release.test.js",
+            "packages/workspace/tests/website-deploy.test.js",
+            "packages/workspace/tests/github-workflow-policy.test.js"
+          ],
+          "cwd": ".",
+          "ruleId": "public-production-release-isolation",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 455,
+          "outputTail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.0.18 \u001b[39m\u001b[90m/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments\u001b[39m\n\n \u001b[32m✓\u001b[39m packages/workspace/tests/docs-production-release.test.js \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 1\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m packages/os/tests/production-release-plan.test.ts \u001b[2m(\u001b[22m\u001b[2m8 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 2\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m packages/workspace/tests/github-workflow-policy.test.js \u001b[2m(\u001b[22m\u001b[2m15 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 73\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m packages/workspace/tests/website-deploy.test.js \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 122\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m27 passed\u001b[39m\u001b[22m\u001b[90m (27)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:50:28\n\u001b[2m   Duration \u001b[22m 226ms\u001b[2m (transform 120ms, setup 0ms, import 181ms, tests 199ms, environment 0ms)\u001b[22m\n\n"
+        },
+        {
+          "name": "Preserved MCP production release security contracts",
+          "command": [
+            "bun",
+            "--cwd",
+            "packages/os",
+            "test",
+            "tests/production-release-mcp-security.test.ts"
+          ],
+          "cwd": ".",
+          "ruleId": "public-production-release-isolation",
+          "critical": true,
+          "status": "passed",
+          "exitCode": 0,
+          "signal": null,
+          "error": null,
+          "durationMs": 373,
+          "outputTail": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv4.1.5 \u001b[39m\u001b[90m/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments/packages/os\u001b[39m\n\n \u001b[32m✓\u001b[39m tests/production-release-mcp-security.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 2\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:50:29\n\u001b[2m   Duration \u001b[22m 93ms\u001b[2m (transform 15ms, setup 17ms, import 4ms, tests 2ms, environment 0ms)\u001b[22m\n\n$ vitest run tests/production-release-mcp-security.test.ts\n"
+        }
+      ],
+      "failedSuites": []
+    }
+  },
+  "db": {
+    "skipped": false,
+    "passed": true,
+    "warnOnly": false,
+    "risks": [],
+    "findings": []
+  },
+  "commandVersion": 2
+}

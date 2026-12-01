@@ -1,0 +1,16 @@
+{
+  "area": "website",
+  "stream": "stream/website",
+  "taskBranch": "task/website/persist-production-posthog-website-analytics-across-deployments",
+  "baseBranch": "stream/website",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2833,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2833",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_34d26cc9dc0d",
+  "tmuxSession": "opensaas-website-persist-production-posthog-website-analytics-acr-34d26cc9",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-website-persist-production-posthog-website-analytics-across-deployments/.task/session.json",
+  "createdAt": "2026-12-01T17:45:30.425Z"
+}

@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { publicReleasePlan } from '../scripts/release-public-sites.mjs';
+import { assertProductionPosthogHtml, publicReleasePlan } from '../scripts/release-public-sites.mjs';
+
+describe('production PostHog artifact validation', () => {
+  const token = 'phc_fixture_project_token';
+  const html = `<script>const posthogKey = "${token}"; const posthogHost = "https://us.i.posthog.com"; posthog.init(posthogKey, { api_host: posthogHost });</script>`;
+  it('accepts the initialized expected project on both website builds', () => {
+    for (const name of ['os-website', 'dialer-website', 'legacy-website']) {
+      expect(() => assertProductionPosthogHtml(html, token, name)).not.toThrow();
+    }
+  });
+  it('rejects missing, invalid or mismatched configuration without printing secrets', () => {
+    expect(() => assertProductionPosthogHtml('<html>no analytics</html>', token, 'dialer-website')).toThrow(/PostHog/);
+    expect(() => assertProductionPosthogHtml(html, '', 'os-website')).toThrow(/PostHog/);
+    expect(() => assertProductionPosthogHtml(html, 'phx_private_key_fixture', 'os-website')).toThrow(/PostHog/);
+    expect(() => assertProductionPosthogHtml(html, 'phc_other_project_token', 'dialer-website')).toThrow(/PostHog/);
+    expect(() => assertProductionPosthogHtml(html.replace('posthog.init(posthogKey', 'unrelatedFunction(posthogKey'), token, 'dialer-website')).toThrow(/PostHog/);
+  });
+});
 
 describe('public release phase boundaries', () => {
   it('preserves the legacy surfaces by default and mounts OS before the switch', () => {
