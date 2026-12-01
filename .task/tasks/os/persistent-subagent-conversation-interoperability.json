@@ -1,0 +1,16 @@
+{
+  "area": "os",
+  "stream": "stream/os",
+  "taskBranch": "task/os/persistent-subagent-conversation-interoperability",
+  "baseBranch": "stream/os",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2834,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2834",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-persistent-subagent-conversation-interoperability",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_31c6a61a06d1",
+  "tmuxSession": "opensaas-os-persistent-subagent-conversation-interoperabilit-31c6a61a",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-persistent-subagent-conversation-interoperability/.task/session.json",
+  "createdAt": "2026-12-01T18:29:26.183Z"
+}

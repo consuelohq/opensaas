@@ -1,0 +1,1 @@
+Dedicated Consuelo OS interoperability smoke-test conversation. This is not an existing user conversation. Reply with exactly CONSUELO_NATIVE_SESSION_READY. Do not use tools, read or edit files, make network requests beyond the provider response, or perform any other task.

@@ -19,6 +19,11 @@ export type DurableSubagentStatus =
 export type DurableSubagentRun = {
   runId: string;
   requestId?: string;
+  conversationId?: string;
+  nativeSessionId?: string;
+  conversationBaselineUpdatedAt?: string;
+  conversationBaselineBytes?: number;
+  conversationPromptSha256?: string;
   traceId?: string;
   fingerprint: string;
   provider: string;
@@ -57,6 +62,8 @@ export type DurableSubagentRun = {
 export type DurableSubagentParser = (stdout: string, stderr: string) => {
   completed: boolean;
   terminalError?: string;
+  conversationId?: string;
+  nativeSessionId?: string;
   finalMessage?: string;
   summary?: unknown;
   usage?: Record<string, number>;
@@ -66,6 +73,11 @@ export type DurableSubagentParser = (stdout: string, stderr: string) => {
 
 export type DurableSubagentStartInput = {
   requestId?: string;
+  conversationId?: string;
+  nativeSessionId?: string;
+  conversationBaselineUpdatedAt?: string;
+  conversationBaselineBytes?: number;
+  conversationPromptSha256?: string;
   fingerprint: string;
   provider: string;
   model?: string;
@@ -166,6 +178,11 @@ export function startDurableSubagentRun(
   const starting: DurableSubagentRun = {
     runId,
     ...(input.requestId ? { requestId: input.requestId } : {}),
+    ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(input.nativeSessionId ? { nativeSessionId: input.nativeSessionId } : {}),
+    ...(input.conversationBaselineUpdatedAt ? { conversationBaselineUpdatedAt: input.conversationBaselineUpdatedAt } : {}),
+    ...(input.conversationBaselineBytes !== undefined ? { conversationBaselineBytes: input.conversationBaselineBytes } : {}),
+    ...(input.conversationPromptSha256 ? { conversationPromptSha256: input.conversationPromptSha256 } : {}),
     traceId: input.traceId,
     fingerprint: input.fingerprint,
     provider: input.provider,
@@ -544,6 +561,8 @@ function withParsed(
     ...run,
     status,
     updatedAt,
+    ...(parsed.conversationId ? { conversationId: parsed.conversationId } : {}),
+    ...(parsed.nativeSessionId ? { nativeSessionId: parsed.nativeSessionId } : {}),
     ...(parsed.finalMessage ? { finalMessage: parsed.finalMessage } : {}),
     ...(parsed.summary !== undefined ? { summary: parsed.summary } : {}),
     ...(parsed.usage ? { usage: parsed.usage } : {}),
@@ -697,6 +716,8 @@ function reconcileOwnedExitMarker(
         ? { exitCode: exit.exitCode }
         : {}),
     updatedAt: now,
+    ...(parsed.conversationId ? { conversationId: parsed.conversationId } : {}),
+    ...(parsed.nativeSessionId ? { nativeSessionId: parsed.nativeSessionId } : {}),
     ...(parsed.finalMessage ? { finalMessage: parsed.finalMessage } : {}),
     ...(parsed.summary !== undefined ? { summary: parsed.summary } : {}),
     ...(parsed.usage ? { usage: parsed.usage } : {}),

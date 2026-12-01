@@ -1057,7 +1057,7 @@ describe('durable subagent lifecycle regressions', () => {
     }
   });
 
-  it('persists parser terminal failures from a completed provider exit', () => {
+  it.each(['grok', 'codex'] as const)('persists terminal parser results from a completed %s provider exit', (provider) => {
     const home = mkdtempSync(join(tmpdir(), 'os-lifecycle-parser-terminal-'));
     const environment = makeEnvironment(home);
     const runId = 'run_aaaabbbbccccddddeeee0000';
@@ -1081,11 +1081,11 @@ describe('durable subagent lifecycle regressions', () => {
       runId,
       traceId: 'trc_parser_terminal',
       fingerprint: 'parser-terminal',
-      provider: 'grok',
+      provider,
       policy: 'read',
       cwd: home,
       instructionPath: join(runDirectory, 'instruction.md'),
-      command: ['grok'],
+      command: [provider],
       ownerToken,
       exitMarkerPath,
       status: 'running',
@@ -1097,10 +1097,22 @@ describe('durable subagent lifecycle regressions', () => {
     };
     writeFileSync(join(runDirectory, 'state.json'), JSON.stringify(run, null, 2));
     try {
-      const reconciled = reconcileDurableSubagentRun(run, environment, () => ({
+      const reconciled = reconcileDurableSubagentRun(run, environment, () => provider === 'codex' ? ({
+        completed: true,
+        conversationId: 'cv_fixture.12345678-1234-4234-8234-123456789abc',
+        nativeSessionId: '12345678-1234-4234-8234-123456789abc',
+        finalMessage: 'done',
+      }) : ({
         completed: false,
         terminalError: 'grok provider ended with stop reason Cancelled',
       }));
+      if (provider === 'codex') {
+        expect(reconciled.status).toBe('completed');
+        expect(reconciled.conversationId).toBe('cv_fixture.12345678-1234-4234-8234-123456789abc');
+        const persisted = JSON.parse(readFileSync(join(runDirectory, 'state.json'), 'utf8')) as DurableSubagentRun;
+        expect(persisted.nativeSessionId).toBe('12345678-1234-4234-8234-123456789abc');
+        return;
+      }
       expect(reconciled.status).toBe('failed');
       expect(reconciled.exitCode).toBe(1);
       expect(reconciled.error).toBe(
