@@ -4336,15 +4336,19 @@ await workspace.call({
 
 ### workspace.mac.call
 
-emergency host escape hatch for non-repo Mac commands or recovery when task worktree routing is broken. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.
+emergency host escape hatch for authorized non-repo Mac shell commands, executable/args, scriptFile or recovery from broken task routing. Supports stdin/stdinFile, bounded output, private logs and optional fallback attribution. Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation.
 
 | Field | Value |
 | --- | --- |
 | Category | mac |
-| Signature | `workspace.mac.call({ command: string; cwd?: string; timeout?: number; dryRun?: boolean; requestId?: string; taskSession?: string }) => Promise<ToolResult<{ raw?: string; [key: string]: unknown } &#124; null>>` |
+| Signature | `workspace.mac.call({ command?: string; executable?: string; args?: string[]; scriptFile?: string; stdin?: string; stdinFile?: string; cwd?: string; timeout?: number; maxResultChars?: number; fallbackReason?: string; relatedTaskSession?: string; dryRun?: boolean; requestId?: string; taskSession?: string }) => Promise<ToolResult<{ stdout: string; stderr: string; cwd: string; executionMode: "shell" &#124; "argv" &#124; "script"; stdoutChars: number; stderrChars: number; truncated: boolean; stdoutLogPath?: string; stderrLogPath?: string; stdoutLogTruncated?: boolean; stderrLogTruncated?: boolean; stdoutLogError?: string; stderrLogError?: string; failureKind?: "exit" &#124; "signal" &#124; "timeout" &#124; "runtime_missing" &#124; "spawn" &#124; "stdin" &#124; "invalid_cwd" &#124; "input_file"; signal?: string; fallbackReason?: string; relatedTaskSession?: string } &#124; { command: string; resolvedArgs: Record<string, unknown> } &#124; null>>` |
 | Runtime | `workspace mac.call` |
 | Capability | writes state · mutating · single-shot |
 | Default timeout | 300000ms |
+
+Provide exactly one of `command`, `executable` (with optional `args`), or `scriptFile` (with optional `args`). Supply at most one of `stdin` or `stdinFile`. Relative paths resolve against `cwd`. Use `fallbackReason` and `relatedTaskSession` only for trace attribution, not routing authority.
+
+The successful executed-call example below corresponds to `executable: "/usr/bin/printf", args: ["host-ok"], cwd: "/tmp"`. A dry run validates without executing.
 
 #### Example call
 
@@ -4366,7 +4370,13 @@ await workspace.call({
   "code": "OK",
   "message": "command completed",
   "data": {
-    "raw": "example"
+    "stdout": "host-ok",
+    "stderr": "",
+    "cwd": "/tmp",
+    "executionMode": "argv",
+    "stdoutChars": 7,
+    "stderrChars": 0,
+    "truncated": false
   },
   "stderr": "",
   "exitCode": 0,
@@ -4396,15 +4406,19 @@ await workspace.call({
 
 ### workspace.mac.exec
 
-legacy alias for mac.call; emergency host escape hatch only. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.
+legacy alias for mac.call; emergency host escape hatch only. Use code.call with taskSession for repo-scoped execution and validation.
 
 | Field | Value |
 | --- | --- |
 | Category | mac |
-| Signature | `workspace.mac.exec({ command: string; cwd?: string; timeout?: number; dryRun?: boolean; requestId?: string; taskSession?: string }) => Promise<ToolResult<{ raw?: string; [key: string]: unknown } &#124; null>>` |
+| Signature | `workspace.mac.exec({ command?: string; executable?: string; args?: string[]; scriptFile?: string; stdin?: string; stdinFile?: string; cwd?: string; timeout?: number; maxResultChars?: number; fallbackReason?: string; relatedTaskSession?: string; dryRun?: boolean; requestId?: string; taskSession?: string }) => Promise<ToolResult<{ stdout: string; stderr: string; cwd: string; executionMode: "shell" &#124; "argv" &#124; "script"; stdoutChars: number; stderrChars: number; truncated: boolean; stdoutLogPath?: string; stderrLogPath?: string; stdoutLogTruncated?: boolean; stderrLogTruncated?: boolean; stdoutLogError?: string; stderrLogError?: string; failureKind?: "exit" &#124; "signal" &#124; "timeout" &#124; "runtime_missing" &#124; "spawn" &#124; "stdin" &#124; "invalid_cwd" &#124; "input_file"; signal?: string; fallbackReason?: string; relatedTaskSession?: string } &#124; { command: string; resolvedArgs: Record<string, unknown> } &#124; null>>` |
 | Runtime | `workspace mac.exec` |
 | Capability | writes state · mutating · single-shot |
 | Default timeout | 300000ms |
+
+Provide exactly one of `command`, `executable` (with optional `args`), or `scriptFile` (with optional `args`). Supply at most one of `stdin` or `stdinFile`. Relative paths resolve against `cwd`. Use `fallbackReason` and `relatedTaskSession` only for trace attribution, not routing authority.
+
+The successful executed-call example below corresponds to `executable: "/usr/bin/printf", args: ["host-ok"], cwd: "/tmp"`. A dry run validates without executing.
 
 #### Example call
 
@@ -4426,7 +4440,13 @@ await workspace.call({
   "code": "OK",
   "message": "command completed",
   "data": {
-    "raw": "example"
+    "stdout": "host-ok",
+    "stderr": "",
+    "cwd": "/tmp",
+    "executionMode": "argv",
+    "stdoutChars": 7,
+    "stderrChars": 0,
+    "truncated": false
   },
   "stderr": "",
   "exitCode": 0,

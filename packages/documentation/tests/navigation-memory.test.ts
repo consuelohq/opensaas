@@ -93,6 +93,20 @@ describe('promoted Tools, Skills, Workflows, Steering, and Memory documentation 
     expect(new Set(headings).size).toBe(headings.length);
   });
 
+  test('keeps Tool List descriptions and access labels aligned with the current manifest', () => {
+    const source = read('src/content/docs/tools/tool-list.mdx');
+    const manifest = JSON.parse(readFileSync(repoFile('packages/os/manifests/generated/tool.manifest.json'), 'utf8')) as {
+      tools: Array<{ name: string; description: string; category: string; definition: { capabilities: { readOnly: boolean } } }>;
+    };
+    expect(source).toContain(`all **${manifest.tools.length} tools**`);
+    for (const tool of manifest.tools) {
+      const section = source.split('## `' + tool.name + '`\n')[1]?.split('\n## `')[0] ?? '';
+      const description = tool.description.replace(/\{/g, '&#123;').replace(/\}/g, '&#125;');
+      expect(section, tool.name).toContain(description);
+      expect(section, tool.name).toContain(`Category: \`${tool.category}\` · Access: \`${tool.definition.capabilities.readOnly ? 'read-only' : 'mutating'}\``);
+    }
+  });
+
   test('marks new pages as current preview docs with checked-in evidence', () => {
     for (const sourcePath of promotedPages) {
       const source = read(`src/content/docs/${sourcePath}`);

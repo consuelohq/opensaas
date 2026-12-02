@@ -1,0 +1,16 @@
+{
+  "area": "os",
+  "stream": "stream/os",
+  "taskBranch": "task/os/refresh-mac-call-documentation-after-review",
+  "baseBranch": "stream/os",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2839,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2839",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-refresh-mac-call-documentation-after-review",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_28780d37ff2e",
+  "tmuxSession": "opensaas-os-refresh-mac-call-documentation-after-review-28780d37",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-refresh-mac-call-documentation-after-review/.task/session.json",
+  "createdAt": "2026-12-01T20:13:09.607Z"
+}
