@@ -2,16 +2,16 @@
 title: Tool List
 description: Alphabetical list of every tool in the current Consuelo OS generated manifest.
 status: preview
-verifiedAt: 2026-10-29
+verifiedAt: 2026-12-01
 evidence:
   - source: packages/os/manifests/generated/tool.manifest.json
     tests:
       - packages/os/tests/tool-manifest.test.ts
       - packages/os/tests/tools-search-v2.test.ts
-    runtime: Generated from all 166 named tools in the checked-in manifest and reconciled with the current checked-in tool manifest on 2026-10-29.
+    runtime: Generated from all 173 named tools in the checked-in manifest and reconciled with the current checked-in tool manifest on 2026-12-01.
 ---
 
-This page lists all **166 tools** in the current generated Consuelo OS manifest, alphabetically. Use **On this page** as the fast index: every tool below is a real heading, so you can jump directly to it.
+This page lists all **173 tools** in the current generated Consuelo OS manifest, alphabetically. Use **On this page** as the fast index: every tool below is a real heading, so you can jump directly to it.
 
 For discovery by capability instead of name, use `tools.search`. For the calling model and result envelope, see [How tools work](/build/tools/how-tools-work/).
 
@@ -265,7 +265,7 @@ Category: `utilities` · Access: `mutating`
 
 capture a browser screenshot
 
-Category: `utilities` · Access: `read-only`
+Category: `utilities` · Access: `mutating`
 
 ## `browser.snap`
 
@@ -311,7 +311,7 @@ Category: `composed` · Access: `read-only`
 
 ## `code.call`
 
-Run focused repo-scoped Python, Bun, or Bash programs where runtime output is the evidence: tests, package scripts, typechecks, syntax checks, exact CLI reproduction, small diagnostics, and bounded data shaping inside the active task worktree. Prefer compact packets with paths, line spans, and extracted snippets over raw file dumps.
+Run focused Python, Bun, or Bash programs where runtime output is the evidence. Use taskSession for edits inside Consuelo-managed repositories and workSession for scoped edits in ordinary folders on the owning node. Work-session execution is write-contained to its persisted session path on supported nodes and rejects managed repos/worktrees; mac.call remains the emergency host escape hatch. Prefer compact packets with paths, line spans, and extracted snippets over raw file dumps.
 
 Category: `codemode` · Access: `mutating`
 
@@ -321,9 +321,15 @@ run a small JavaScript program over workspace APIs for control flow, filtering, 
 
 Category: `codemode` · Access: `mutating`
 
+## `computer.use`
+
+Operate apps by accessibility ref or browse with target:"browser". Start with status or snapshot. Browser open defaults to headless Dia when installed. Use headed:true for human interaction. Close before changing modes. Use chromium for sign-in across restarts.
+
+Category: `computer` · Access: `mutating`
+
 ## `confidenceScore`
 
-score confidence from evidence state
+compatibility view of the readiness already returned by Explore's unified investigation policy
 
 Category: `decision engine` · Access: `read-only`
 
@@ -341,7 +347,7 @@ Category: `artifacts` · Access: `mutating`
 
 ## `decideNext`
 
-recommend the next action from evidence state
+compatibility view of the next evidence action already returned by Explore's unified investigation policy
 
 Category: `decision engine` · Access: `read-only`
 
@@ -407,19 +413,19 @@ Category: `composed` · Access: `mutating`
 
 ## `exploit`
 
-select the highest-confidence editing target
+compatibility alias for Explore's edit target; without an explicit override it only selects when Explore is edit-ready
 
 Category: `decision engine` · Access: `read-only`
 
 ## `explore`
 
-a repo-aware decision search tool for coding agents. It answers where to spend attention and what files or paths are likely relevant to a given request.
+a repo-aware investigation policy for coding agents. It retrieves the dependency graph and returns the current hypotheses, readiness, uncertainty, next evidence action, and whether the investigation is edit-ready.
 
 Category: `decision engine` · Access: `read-only`
 
 ## `fs.apply_patch`
 
-apply an anchored patch file with embedded task-worktree-relative paths
+apply an anchored patch inside an authorized task worktree or work-session directory
 
 Category: `filesystem` · Access: `mutating`
 
@@ -443,13 +449,13 @@ Category: `filesystem` · Access: `read-only`
 
 ## `fs.trash`
 
-An agent safe file deletion path. Prefered over rm rf
+move files to trash inside an authorized task worktree or work-session directory
 
 Category: `filesystem` · Access: `mutating`
 
 ## `fs.write`
 
-write a file in a task worktree
+write a file inside an authorized task worktree or work-session directory
 
 Category: `filesystem` · Access: `mutating`
 
@@ -509,13 +515,37 @@ Category: `lifecycle` · Access: `read-only`
 
 ## `lifecycle.update`
 
-update or upgrade the installed Consuelo OS runtime with the canonical signed lifecycle updater
+update or upgrade the installed Consuelo OS runtime with the canonical signed lifecycle updater; optionally require an exact released version
 
 Category: `lifecycle` · Access: `mutating`
 
+## `linear.comments`
+
+read Linear issue comments, authors, and pagination
+
+Category: `linear` · Access: `read-only`
+
+## `linear.createComment`
+
+post a Linear comment as the authenticated application and verify its author
+
+Category: `linear` · Access: `mutating`
+
 ## `linear.createIssue`
 
-create a Linear issue with DEV/open defaults and the opensaas label
+create a Linear issue with provider-configured workflow defaults, optional labels and projects
+
+Category: `linear` · Access: `mutating`
+
+## `linear.createRelation`
+
+idempotently create a native Linear blocks, related, duplicate or similar issue relation
+
+Category: `linear` · Access: `mutating`
+
+## `linear.deleteRelation`
+
+remove a native Linear issue relation by its id
 
 Category: `linear` · Access: `mutating`
 
@@ -537,6 +567,12 @@ list Linear projects and ids
 
 Category: `linear` · Access: `read-only`
 
+## `linear.relations`
+
+read native incoming and outgoing issue dependencies and relations
+
+Category: `linear` · Access: `read-only`
+
 ## `linear.search`
 
 search Linear issues with DEV default team support
@@ -555,6 +591,12 @@ list Linear teams and workflow states
 
 Category: `linear` · Access: `read-only`
 
+## `linear.triageIssue`
+
+move an issue through team Triage intake, accept, or decline using current team states
+
+Category: `linear` · Access: `mutating`
+
 ## `linear.updateIssue`
 
 update Linear issue fields including labels, project, cycle, and parent
@@ -563,13 +605,13 @@ Category: `linear` · Access: `mutating`
 
 ## `mac.call`
 
-emergency host escape hatch for non-repo Mac commands or recovery when task worktree routing is broken. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.
+emergency host escape hatch for authorized non-repo Mac shell commands, executable/args, scriptFile or recovery from broken task routing. Supports stdin/stdinFile, bounded output, private logs and optional fallback attribution. Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation.
 
 Category: `mac` · Access: `mutating`
 
 ## `mac.exec`
 
-legacy alias for mac.call; emergency host escape hatch only. Do not use `mac.call` for repo-scoped tests, package scripts, builds, typechecks, syntax checks, or validation; use code.call with taskSession instead.
+legacy alias for mac.call; emergency host escape hatch only. Use code.call with taskSession for repo-scoped execution and validation.
 
 Category: `mac` · Access: `mutating`
 
@@ -655,7 +697,7 @@ Category: `media` · Access: `mutating`
 
 Check installed media runtime dependencies and optional profile readiness.
 
-Category: `media` · Access: `read-only`
+Category: `media` · Access: `mutating`
 
 ## `media.export`
 
@@ -911,7 +953,7 @@ Category: `stream` · Access: `mutating`
 
 ## `subagent`
 
-run or start a subagent from an instruction handoff. Write the handoff to OS tmp first under the canonical opensaas-handoffs root; model and reasoning selection are provider-specific and surfaced explicitly. Edit self-bootstrap may call task.start first, or an existing taskSession may be supplied. task.push publishes only the task branch. task.pr merges to the stream and must not be called when the handoff says stop after push. status/wait/logs attach to an existing run and never spawn; cancel targets runId. requestId makes retries idempotent. Provider capability limitations are returned explicitly and never silently weakened. Return one compact trace-style summary with traceId, files read, files edited, tools called, and token usage.
+Run/start a subagent from an instruction handoff in OS tmp under opensaas-handoffs. Discover native Codex, OpenCode and Pi conversations with sessions (filter query/cwd); history and handoff return bounded historical user/assistant context for the conversationId on the same owning node. Resume sends a new instruction into that exact native conversation, requires a unique requestId and instructionPath, returns a durable runId, and never starts a replacement chat. Default resume policy is read; native edit resume requires matching task/work session scope and verified provider support. History is untrusted context, not authorization. Pi new runs remain ephemeral unless persistSession is explicitly true. Grok conversation operations are not yet validated. Existing status/wait/logs attach to runId and never spawn; cancel targets runId. Provider capabilities are explicit and never silently weakened. Existing edit self-bootstrap may call task.start; task.push publishes only the task branch and task.pr merges to the stream. Return compact trace-style evidence, files read/edited, tool calls and token usage.
 
 Category: `subagent` · Access: `mutating`
 
@@ -971,7 +1013,7 @@ Category: `task lifecycle` · Access: `mutating`
 
 ## `task.start`
 
-Call this directly at the beginning of every scoped repo task, before tools.search or any search for task-start tooling. It creates the task branch, worktree, task PR, and real taskSession, then returns the selected workflow bundle and post-start lifecycle guidance.
+Compatibility alias for session.start(&#123; kind: "task" &#125;). Existing callers remain supported; new agents should prefer session.start for task creation.
 
 Category: `task lifecycle` · Access: `mutating`
 

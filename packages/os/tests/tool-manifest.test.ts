@@ -341,7 +341,7 @@ describe('tool manifest generator', () => {
     expect(publicText).not.toContain(`task.${'exec'}`);
     expect(publicText).not.toContain(`task:${'exec'}`);
     expect(publicText).toContain('code.call');
-    expect(publicText).toContain('Do not use `mac.call` for repo-scoped tests');
+    expect(publicText).toContain('Use code.call with taskSession for repo tests, builds, scripts, typechecks and validation');
 
     expect(codeCallEntry?.description).toBe(expectedCodeCallDescription);
     expect(codeCallEntry?.description).toContain('runtime output is the evidence');
@@ -360,6 +360,22 @@ describe('tool manifest generator', () => {
 
     expect(taskCallSearch.matches?.map((match) => match.name)).not.toContain(`task.${'call'}`);
     expect(taskExecSearch.matches?.map((match) => match.name)).not.toContain(`task.${'exec'}`);
+  });
+
+  it('documents the current Mac Call and legacy alias contracts in the generated tool reference', () => {
+    const docs = readFileSync(join(packageRoot, 'TOOLS.md'), 'utf8');
+    const manifest = buildToolManifest({ write: false });
+    for (const name of ['mac.call', 'mac.exec']) {
+      const entry = manifest.full.tools.find((tool) => tool.name === name)?.definition;
+      expect(entry).toBeDefined();
+      if (!entry) throw new Error(`missing manifest entry: ${name}`);
+      const section = docs.split('### workspace.' + name + '\n')[1]?.split('\n### workspace.')[0] ?? '';
+      const signature = `workspace.${name}(${schemaTypeSignatures[entry.inputSchema]}) => Promise<ToolResult<${outputTypeSignatures[entry.outputSchema]}>>`;
+      expect(section).toContain(entry.description);
+      expect(section).toContain(signature.replace(/\|/g, '&#124;'));
+      const success = section.split('#### Success envelope\n\n```json\n')[1]?.split('\n```')[0] ?? '';
+      expect(JSON.parse(success).data).toMatchObject({ stdout: 'host-ok', stderr: '', executionMode: 'argv', stdoutChars: 7, stderrChars: 0, truncated: false });
+    }
   });
 
   it('should keep task.pr facade input and command mapping aligned when the CLI exposes the workpad escape hatch', () => {

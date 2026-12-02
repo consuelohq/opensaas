@@ -30,11 +30,14 @@ function renderSignature(entry: ToolManifestEntry): string {
 }
 
 function exampleEnvelope(entry: ToolManifestEntry, ok: boolean): string {
+  const macSuccess = entry.outputSchema === 'MacCallOutput'
+    ? { stdout: 'host-ok', stderr: '', cwd: '/tmp', executionMode: 'argv', stdoutChars: 7, stderrChars: 0, truncated: false }
+    : undefined;
   return JSON.stringify({
     ok,
     code: ok ? 'OK' : 'VALIDATION_ERROR',
     message: ok ? 'command completed' : 'input: Required',
-    data: ok ? { raw: 'example' } : { issues: [] },
+    data: ok ? macSuccess ?? { raw: 'example' } : { issues: [] },
     stderr: '',
     exitCode: ok ? 0 : 1,
     durationMs: 12,
@@ -71,6 +74,12 @@ function renderCommand(entry: ToolManifestEntry): string[] {
     `| Capability | ${capabilitySummary(entry)} |`,
     `| Default timeout | ${entry.defaultTimeout}ms |`,
     '',
+    ...(entry.inputSchema === 'MacExecInput' ? [
+      'Provide exactly one of `command`, `executable` (with optional `args`), or `scriptFile` (with optional `args`). Supply at most one of `stdin` or `stdinFile`. Relative paths resolve against `cwd`. Use `fallbackReason` and `relatedTaskSession` only for trace attribution, not routing authority.',
+      '',
+      'The successful executed-call example below corresponds to `executable: "/usr/bin/printf", args: ["host-ok"], cwd: "/tmp"`. A dry run validates without executing.',
+      '',
+    ] : []),
     '#### Example call',
     '',
     '```ts',
