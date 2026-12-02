@@ -5,6 +5,18 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const step = (name, cwd, env, deploy) => ({ name, cwd, env, deploy });
+
+// A production build without analytics used to deploy successfully because
+// Astro renders the SDK only when its build-time public project key exists.
+export function assertProductionPosthogHtml(html, expectedKey, siteName) {
+  if (!/^phc_[A-Za-z0-9_-]{12,}$/.test(expectedKey ?? '')) {
+    throw new Error(`PostHog public project token is missing or invalid for ${siteName}`);
+  }
+  const compiledKey = html.match(/\bposthogKey\s*=\s*(["'])(phc_[A-Za-z0-9_-]+)\1/)?.[2];
+  if (compiledKey !== expectedKey || !/\bposthog\.init\(\s*posthogKey\b/.test(html)) {
+    throw new Error(`PostHog initialization or project token is missing or mismatched in ${siteName} build`);
+  }
+}
 export function publicReleasePlan(surface, phase = 'legacy') {
   if (!['website', 'docs'].includes(surface)) throw new Error('Unknown public release surface');
   if (!['legacy', 'os-mounted', 'dialer'].includes(phase)) throw new Error('Unknown public release phase');
@@ -55,6 +67,9 @@ function main() {
   if (deploy && process.env.CI && !process.env.CLOUDFLARE_ACCOUNT_ID) throw new Error('Missing CLOUDFLARE_ACCOUNT_ID');
   const preview = args.includes('--preview');
   if (preview && phase === 'legacy') throw new Error('Preview requires an explicit mounting phase');
+  if (deploy && !preview && surface === 'website' && !/^phc_[A-Za-z0-9_-]{12,}$/.test(process.env.PUBLIC_POSTHOG_KEY ?? '')) {
+    throw new Error('Missing or invalid PUBLIC_POSTHOG_KEY for production website deployment');
+  }
   for (const item of publicReleasePlan(surface, phase)) {
     // Staging the new namespaces never updates the legacy production origin.
     if (preview && item.name.startsWith('legacy-')) continue;
@@ -69,6 +84,11 @@ function main() {
     };
     run(['bun', 'install', '--frozen-lockfile']);
     run(['bun', 'run', 'build']);
+    if (deploy && !preview && surface === 'website') {
+      const home = resolve(cwd, item.name === 'os-website' ? 'dist-os/index.html' : 'dist/index.html');
+      if (!existsSync(home)) throw new Error(`PostHog validation could not find the ${item.name} homepage`);
+      assertProductionPosthogHtml(readFileSync(home, 'utf8'), env.PUBLIC_POSTHOG_KEY, item.name);
+    }
     if (item.name === 'os-website') prepareOsWebsiteAssets(cwd, preview);
     if (!deploy) continue;
     // Never make a release fall back from a scoped CI token to local OAuth.
