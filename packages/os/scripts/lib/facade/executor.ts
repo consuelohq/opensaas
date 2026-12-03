@@ -114,7 +114,7 @@ const WORK_SESSION_FS_TOOLS = new Set([
   ...WORK_SESSION_FS_MUTATION_TOOLS,
   ...WORK_SESSION_FS_CONTEXT_TOOLS,
 ]);
-const WORK_SESSION_AUTHORITY_TOOLS = new Set([...WORK_SESSION_FS_TOOLS, 'code.call']);
+const WORK_SESSION_AUTHORITY_TOOLS = new Set([...WORK_SESSION_FS_TOOLS, 'code.call', 'subagent']);
 
 function isWorkSessionFsTool(toolName: string): boolean {
   return WORK_SESSION_FS_TOOLS.has(toolName);

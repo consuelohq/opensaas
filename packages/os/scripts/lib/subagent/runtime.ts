@@ -98,6 +98,7 @@ export type SubagentData = {
   durationMs: number;
   audit: {
     taskSession?: string;
+    workSession?: string;
     branch?: string;
     workspaceOnly: SubagentWorkspaceOnly;
     rawShellUsed: boolean;
@@ -146,7 +147,7 @@ const subagentCapabilities: Record<SubagentProvider, SubagentCapabilities> = {
   codex: { modelSelection: true, reasoningEffort: true, strictWorkspaceOnly: false, edit: true, detachedExecution: true },
   pi: { modelSelection: true, reasoningEffort: false, strictWorkspaceOnly: true, edit: true, detachedExecution: false },
   opencode: { modelSelection: true, reasoningEffort: false, strictWorkspaceOnly: false, edit: false, detachedExecution: false },
-  grok: { modelSelection: true, reasoningEffort: false, strictWorkspaceOnly: false, edit: false, detachedExecution: true },
+  grok: { modelSelection: true, reasoningEffort: true, strictWorkspaceOnly: false, edit: false, detachedExecution: true },
 };
 
 function capabilitiesForProvider(provider: SubagentProvider): SubagentCapabilities {
@@ -227,9 +228,11 @@ export async function executeSubagent(
   const capabilities = capabilitiesForProvider(provider);
   const workspaceOnly = normalizeWorkspaceOnly(input.workspaceOnly, defaults.workspaceOnly);
   const taskSession = typeof input.taskSession === 'string' ? input.taskSession : undefined;
+  const workSession = typeof input.workSession === 'string' ? input.workSession : undefined;
   const branch = typeof input.branch === 'string' ? input.branch : undefined;
   const baseAudit = {
     ...(taskSession ? { taskSession } : {}),
+    ...(workSession ? { workSession } : {}),
     ...(branch ? { branch } : {}),
     workspaceOnly,
     rawShellUsed: false,
@@ -253,6 +256,16 @@ export async function executeSubagent(
     cwd: cwdResolution.ok ? cwdResolution.cwd : context.cwd,
     instructionPath: instructionResolution?.ok ? instructionResolution.instructionPath : String(input.instructionPath || ''),
   };
+
+  if (workSession && provider !== 'grok') {
+    return subagentToolResult(entry, context, {
+      ...resultBase, status: 'not_supported', command: [], stdout: '',
+      stderr: 'New ordinary workSession subagent runs are currently validated for Grok read mode only',
+      exitCode: 1, audit: baseAudit, ok: true, code: 'CAPABILITY_NOT_SUPPORTED',
+      message: 'This provider has no validated ordinary workSession start contract',
+      unsupportedCapabilities: ['workSession'],
+    });
+  }
 
   if (reasoningEffort && !capabilities.reasoningEffort) {
     return subagentToolResult(entry, context, {
@@ -420,6 +433,7 @@ export async function executeSubagent(
       timeoutMs: subagentTimeoutMs(entry, input),
       requestId,
       action,
+      reasoningEffort,
       capabilities,
     });
   }
@@ -835,7 +849,9 @@ function durableSubagentResult(
     ...(run.requestId ? { requestId: run.requestId } : {}),
     ...(run.conversationId ? { conversationId: run.conversationId } : {}),
     ...(run.nativeSessionId ? { nativeSessionId: run.nativeSessionId } : {}),
-    capabilities: capabilitiesForProvider(provider),
+    capabilities: provider === 'grok'
+      ? { ...capabilitiesForProvider(provider), reasoningEffort: run.reasoningEffortSupported === true }
+      : capabilitiesForProvider(provider),
     status,
     cwd: run.cwd,
     instructionPath: run.instructionPath,
@@ -852,6 +868,7 @@ function durableSubagentResult(
     stderrChars: run.stderrChars ?? logs.stderr.length,
     audit: {
       ...(run.taskSession ? { taskSession: run.taskSession } : {}),
+      ...(run.workSession ? { workSession: run.workSession } : {}),
       ...(run.branch ? { branch: run.branch } : {}),
       workspaceOnly,
       rawShellUsed,
@@ -1381,6 +1398,7 @@ async function executeGrokSubagent(
   input: {
     provider: SubagentProvider;
     model?: string;
+    reasoningEffort?: string;
     bundle: SubagentBundle;
     outputFormat: SubagentOutputFormat;
     mode: SubagentMode;
@@ -1414,7 +1432,43 @@ async function executeGrokSubagent(
     });
   }
 
-  const help = readCommandHelp(grok, ['--help'], context.env);
+  // Bound capability probes; a missing or older CLI must never silently downgrade.
+  const help = readResumeHelp(grok, ['--help'], context.env);
+  const reasoningFlag = /(?:^|\s)--reasoning-effort(?:\s|=|$)/m.test(help) ? '--reasoning-effort'
+    : /(?:^|\s)--effort(?:\s|=|$)/m.test(help) ? '--effort' : null;
+  const version = reasoningFlag ? readResumeHelp(grok, ['--version'], context.env).match(/\bgrok\s+(\d+)\.(\d+)\.(\d+)\b/i) : null;
+  const versionParts = version ? version.slice(1).map(Number) : [];
+  const verifiedReasoning = Boolean(reasoningFlag && versionParts.length === 3 &&
+    (versionParts[0] > 1 || (versionParts[0] === 1 && (versionParts[1] > 0 || versionParts[2] >= 98))));
+  input = { ...input, capabilities: { ...input.capabilities, reasoningEffort: verifiedReasoning } };
+  if (input.reasoningEffort && (!verifiedReasoning ||
+      !SUBAGENT_REASONING_EFFORTS.includes(input.reasoningEffort as typeof SUBAGENT_REASONING_EFFORTS[number]))) {
+    return subagentToolResult(entry, context, {
+      ...input, status: 'not_supported', command: [grok, '--help'], stdout: '',
+      stderr: 'Grok reasoning selection requires CLI 1.0.98 or newer advertising --reasoning-effort or --effort',
+      exitCode: 1, audit: input.audit, ok: true, code: 'CAPABILITY_NOT_SUPPORTED',
+      message: 'Grok cannot verify the requested reasoning effort; no run was launched',
+      unsupportedCapabilities: ['reasoningEffort'],
+    });
+  }
+  if (config.model && !/(?:^|\s)--model(?:\s|=|$)/m.test(help)) {
+    return subagentToolResult(entry, context, {
+      ...input, status: 'not_supported', command: [grok, '--help'], stdout: '',
+      stderr: 'Grok CLI does not advertise explicit model selection',
+      exitCode: 1, audit: input.audit, ok: true, code: 'CAPABILITY_NOT_SUPPORTED',
+      message: 'Grok cannot verify the requested model selection',
+      unsupportedCapabilities: ['modelSelection'],
+    });
+  }
+  if (input.audit.workSession && !help.includes('--cwd')) {
+    return subagentToolResult(entry, context, {
+      ...input, status: 'not_supported', command: [grok, '--help'], stdout: '',
+      stderr: 'Grok CLI does not advertise an explicit working directory',
+      exitCode: 1, audit: input.audit, ok: true, code: 'CAPABILITY_NOT_SUPPORTED',
+      message: 'Grok cannot verify the workSession working directory',
+      unsupportedCapabilities: ['workSession'],
+    });
+  }
   if (
     input.policy === 'read' &&
     (
@@ -1448,6 +1502,8 @@ async function executeGrokSubagent(
       : []),
   ].join('\n\n');
   const args = ['--no-auto-update'];
+  if (help.includes('--cwd')) args.push('--cwd', input.cwd);
+  if (help.includes('--sandbox')) args.push('--sandbox', 'enabled');
   if (input.policy === 'read') {
     args.push(
       '--permission-mode',
@@ -1464,9 +1520,10 @@ async function executeGrokSubagent(
     if (help?.includes('--no-memory')) args.push('--no-memory');
     if (help?.includes('--no-subagents')) args.push('--no-subagents');
   }
+  if (input.reasoningEffort && reasoningFlag) args.push(reasoningFlag, input.reasoningEffort);
   if (config.model) args.push('--model', config.model);
   args.push('-p', prompt);
-  args.push('--output-format', input.outputFormat === 'json' ? 'json' : 'text');
+  args.push('--output-format', input.outputFormat === 'json' ? 'json' : /\bplain\b/.test(help) ? 'plain' : 'text');
 
   const command = [grok, ...args];
   const fingerprint = JSON.stringify({
@@ -1477,6 +1534,8 @@ async function executeGrokSubagent(
     policy: input.policy,
     workspaceOnly: input.workspaceOnly,
     taskSession: input.audit.taskSession,
+    workSession: input.audit.workSession,
+    reasoningEffort: input.reasoningEffort,
     cwd: input.cwd,
     instructionPath: input.instructionPath,
     instructionSha256: instructionDigest,
@@ -1493,6 +1552,9 @@ async function executeGrokSubagent(
     policy: input.policy,
     workspaceOnly: input.workspaceOnly,
     taskSession: input.audit.taskSession,
+    workSession: input.audit.workSession,
+    reasoningEffort: input.reasoningEffort,
+    reasoningEffortSupported: verifiedReasoning,
     branch: input.audit.branch,
     rawShellUsed: true,
     cwd: input.cwd,
@@ -1675,20 +1737,29 @@ function subagentTimeoutMs(entry: ToolManifestEntry, input: ToolInput): number {
   return Math.min(Math.max(1, requested), SUBAGENT_MAX_TIMEOUT_MS);
 }
 
+function canonicalExistingPath(candidate: string, kind: 'file' | 'directory'): string | null {
+  try {
+    const resolved = fs.realpathSync(candidate);
+    const stat = fs.statSync(resolved);
+    return (kind === 'file' ? stat.isFile() : stat.isDirectory()) ? resolved : null;
+  } catch { return null; }
+}
+
 function resolveSubagentCwd(input: ToolInput, rootCwd: string): { ok: true; cwd: string } | { ok: false; message: string } {
   const repoRoot = resolveGitRoot(rootCwd);
   const taskWorktree = typeof input.taskWorktree === 'string' ? path.resolve(input.taskWorktree) : undefined;
-  const defaultCwd = taskWorktree || repoRoot;
+  const workRoot = typeof input.workSessionRoot === 'string' ? input.workSessionRoot : undefined;
+  const defaultCwd = workRoot || taskWorktree || repoRoot;
   const requested = typeof input.cwd === 'string' ? input.cwd : defaultCwd;
   const resolved = path.resolve(defaultCwd, requested);
-  const roots = [repoRoot, taskWorktree].filter((item): item is string => Boolean(item)).map((item) => path.resolve(item));
-  if (!roots.some((root) => isPathWithin(resolved, root))) {
-    return { ok: false, message: 'subagent cwd must stay inside the repo root or task worktree' };
-  }
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
-    return { ok: false, message: 'subagent cwd must be an existing directory' };
-  }
-  return { ok: true, cwd: resolved };
+  const canonical = canonicalExistingPath(resolved, 'directory');
+  const roots = (workRoot ? [workRoot] : [repoRoot, taskWorktree].filter((v): v is string => Boolean(v)))
+    .map(v => canonicalExistingPath(v, 'directory')).filter((v): v is string => Boolean(v));
+  if (!canonical) return { ok: false, message: 'subagent cwd must be an existing directory' };
+  if (!roots.some(root => isPathWithin(canonical, root))) return {
+    ok: false, message: workRoot ? 'subagent cwd must stay inside the validated workSession root' : 'subagent cwd must stay inside the repo root or task worktree',
+  };
+  return { ok: true, cwd: canonical };
 }
 
 function resolveSubagentInstructionPath(
@@ -1700,16 +1771,16 @@ function resolveSubagentInstructionPath(
   const resolved = path.resolve(cwd, rawPath);
   const repoRoot = resolveGitRoot(rootCwd);
   const taskWorktree = typeof input.taskWorktree === 'string' ? path.resolve(input.taskWorktree) : undefined;
-  const workSessionRoot = typeof input.workSessionRoot === 'string' ? path.resolve(input.workSessionRoot) : undefined;
+  const workRoot = typeof input.workSessionRoot === 'string' ? input.workSessionRoot : undefined;
   const handoffRoot = path.join(os.tmpdir(), 'opensaas-handoffs');
-  const roots = [repoRoot, taskWorktree, workSessionRoot, handoffRoot].filter((item): item is string => Boolean(item)).map((item) => path.resolve(item));
-  if (!roots.some((root) => isPathWithin(resolved, root))) {
-    return { ok: false, message: 'subagent instructionPath must stay inside the repo root or task worktree' };
-  }
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
-    return { ok: false, message: 'subagent instructionPath must point to an existing file' };
-  }
-  return { ok: true, instructionPath: resolved };
+  const canonical = canonicalExistingPath(resolved, 'file');
+  const roots = (workRoot ? [workRoot, handoffRoot] : [repoRoot, taskWorktree, handoffRoot].filter((v): v is string => Boolean(v)))
+    .map(v => canonicalExistingPath(v, 'directory')).filter((v): v is string => Boolean(v));
+  if (!canonical) return { ok: false, message: 'subagent instructionPath must point to an existing file' };
+  if (!roots.some(root => isPathWithin(canonical, root))) return {
+    ok: false, message: workRoot ? 'subagent instructionPath must stay inside the validated workSession root or canonical handoff root' : 'subagent instructionPath must stay inside the repo root or task worktree',
+  };
+  return { ok: true, instructionPath: canonical };
 }
 
 function isPathWithin(candidate: string, root: string): boolean {
