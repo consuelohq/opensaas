@@ -34,6 +34,8 @@ export type DurableSubagentRun = {
   policy: string;
   workspaceOnly?: string | false;
   taskSession?: string;
+  workSession?: string;
+  reasoningEffortSupported?: boolean;
   branch?: string;
   rawShellUsed?: boolean;
   cwd: string;
@@ -87,6 +89,8 @@ export type DurableSubagentStartInput = {
   policy: string;
   workspaceOnly?: string | false;
   taskSession?: string;
+  workSession?: string;
+  reasoningEffortSupported?: boolean;
   branch?: string;
   rawShellUsed?: boolean;
   cwd: string;
@@ -193,6 +197,8 @@ export function startDurableSubagentRun(
     policy: input.policy,
     ...(input.workspaceOnly !== undefined ? { workspaceOnly: input.workspaceOnly } : {}),
     ...(input.taskSession ? { taskSession: input.taskSession } : {}),
+    ...(input.workSession ? { workSession: input.workSession } : {}),
+    ...(input.reasoningEffortSupported !== undefined ? { reasoningEffortSupported: input.reasoningEffortSupported } : {}),
     ...(input.branch ? { branch: input.branch } : {}),
     ...(input.rawShellUsed !== undefined ? { rawShellUsed: input.rawShellUsed } : {}),
     cwd: input.cwd,
