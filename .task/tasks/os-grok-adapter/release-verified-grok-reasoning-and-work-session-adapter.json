@@ -1,0 +1,16 @@
+{
+  "area": "os-grok-adapter",
+  "stream": "stream/os-grok-adapter",
+  "taskBranch": "task/os-grok-adapter/release-verified-grok-reasoning-and-work-session-adapter",
+  "baseBranch": "stream/os-grok-adapter",
+  "sourceBranch": "stream/os-grok-adapter",
+  "startFrom": "stream",
+  "prNumber": 2842,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2842",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-grok-adapter-release-verified-grok-reasoning-and-work-session-adapter",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_0baeb1eb1a7d",
+  "tmuxSession": "opensaas-os-grok-adapter-release-verified-grok-reasoning-and-work-session-0baeb1eb",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-grok-adapter-release-verified-grok-reasoning-and-work-session-adapter/.task/session.json",
+  "createdAt": "2026-12-03T15:10:13.094Z"
+}
