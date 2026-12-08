@@ -16,7 +16,8 @@ function Assert-SupportedWindowsHost {
   if (-not $isWindowsHost) {
     throw 'Consuelo OS Windows bootstrap requires native Windows. WSL is not supported.'
   }
-  if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+  $processor = Get-CimInstance Win32_Processor | Select-Object -First 1
+  if (-not [Environment]::Is64BitOperatingSystem -or $processor.Architecture -ne 9) {
     throw 'Consuelo OS Windows bootstrap currently supports x64 hosts only.'
   }
   $operatingSystem = Get-CimInstance Win32_OperatingSystem
@@ -70,6 +71,44 @@ function Find-ConsueloPackageRoot {
     throw 'Verified Windows bundle does not contain the Consuelo OS package root.'
   }
   return $candidate.Directory.FullName
+}
+
+function Set-ConsueloReleaseTrust {
+  param([Parameter(Mandatory = $true)][string]$ResolvedHome)
+
+  $encoded = '__CONSUELO_RELEASE_PUBLIC_KEYS_BASE64__'
+  if ($encoded.StartsWith('__CONSUELO_')) {
+    $encoded = $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64
+  }
+  if ([string]::IsNullOrWhiteSpace($encoded)) {
+    if ($env:CONSUELO_RELEASE_PUBLIC_KEYS_JSON) { return }
+    throw 'Trusted release public keys are missing from the Windows bootstrap.'
+  }
+  $json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+  $parsed = ConvertFrom-Json -InputObject $json
+  if ($null -eq $parsed -or @($parsed.PSObject.Properties).Count -eq 0) {
+    throw 'Trusted release public keys are empty.'
+  }
+  foreach ($property in $parsed.PSObject.Properties) {
+    if ($property.Value -isnot [string] -or -not $property.Value.Contains('-----BEGIN PUBLIC KEY-----')) {
+      throw 'Invalid trusted release public key.'
+    }
+  }
+  $runtimeDirectory = Join-Path $ResolvedHome 'runtime'
+  New-Item -ItemType Directory -Path $runtimeDirectory -Force | Out-Null
+  $path = Join-Path $runtimeDirectory 'trusted-release-keys.json'
+  if (Test-Path -LiteralPath $path) {
+    $existing = Get-Item -LiteralPath $path -Force
+    if ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+      throw 'Trusted release key file must be a regular file.'
+    }
+    if ([IO.File]::ReadAllText($path).Trim() -cne $json.Trim()) {
+      throw 'Existing trusted release keys differ from the hosted installer; explicit trust-key rotation is required.'
+    }
+  } else {
+    [IO.File]::WriteAllText($path, $json, [Text.UTF8Encoding]::new($false))
+  }
+  (Get-Item -LiteralPath $path -Force).IsReadOnly = $true
 }
 
 function Invoke-ConsueloWindowsBootstrap {
@@ -139,6 +178,7 @@ function Invoke-ConsueloWindowsBootstrap {
       throw 'Consuelo Windows service registration failed.'
     }
 
+    Set-ConsueloReleaseTrust -ResolvedHome $resolvedHome
     & $serviceBunExecutable (Join-Path $packageRoot 'scripts\lifecycle.ts') install --home $resolvedHome
     if ($LASTEXITCODE -ne 0) {
       throw 'Consuelo lifecycle installation failed. The registered service remains stopped for diagnosis or retry.'

@@ -44,6 +44,18 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).toContain('Test-Path variable:IsWindows');
     expect(bootstrap).toContain("$env:OS -eq 'Windows_NT'");
     expect(bootstrap).not.toContain('if (-not $IsWindows');
+    expect(bootstrap).not.toContain('[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture');
+    expect(bootstrap).toContain('Get-CimInstance Win32_Processor');
+    expect(bootstrap).toContain('[Environment]::Is64BitOperatingSystem');
+  });
+
+  it('provisions the baked trust anchor before lifecycle activation', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).toContain('__CONSUELO_RELEASE_PUBLIC_KEYS_BASE64__');
+    expect(bootstrap).toContain('trusted-release-keys.json');
+    expect(bootstrap).toContain('IsReadOnly = $true');
+    expect(bootstrap.indexOf('Set-ConsueloReleaseTrust -ResolvedHome')).toBeGreaterThan(bootstrap.indexOf('install-service'));
+    expect(bootstrap.indexOf('Set-ConsueloReleaseTrust -ResolvedHome')).toBeLessThan(bootstrap.lastIndexOf("scripts\\lifecycle.ts"));
   });
 
   it('downloads Consuelo bytes to a temporary file and verifies SHA-256 before extraction or execution', () => {

@@ -6,16 +6,20 @@ export type ReleasePlatformPointer = {
 
 const clean = (value: unknown): string => String(value ?? '').trim();
 
+export function canonicalReleasePlatform(platform: string): string {
+  return platform === 'win32' ? 'windows' : platform;
+}
+
 export function selectReleasePlatformBundleId(
   platforms: ReleasePlatformPointer[] | undefined,
   target: { platform: string; architecture: string },
 ): string {
-  const platform = clean(target.platform);
+  const platform = canonicalReleasePlatform(clean(target.platform));
   const architecture = clean(target.architecture);
   const selected = Array.isArray(platforms)
     ? platforms.find(
         (candidate) =>
-          clean(candidate.platform) === platform &&
+          canonicalReleasePlatform(clean(candidate.platform)) === platform &&
           clean(candidate.architecture) === architecture,
       )
     : undefined;

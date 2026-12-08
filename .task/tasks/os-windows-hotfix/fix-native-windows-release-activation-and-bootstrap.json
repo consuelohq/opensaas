@@ -1,0 +1,16 @@
+{
+  "area": "os-windows-hotfix",
+  "stream": "stream/os-windows-hotfix",
+  "taskBranch": "task/os-windows-hotfix/fix-native-windows-release-activation-and-bootstrap",
+  "baseBranch": "stream/os-windows-hotfix",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2846,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2846",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-fix-native-windows-release-activation-and-bootstrap",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_e4e5c08baf99",
+  "tmuxSession": "opensaas-os-windows-hotfix-fix-native-windows-release-activation-and-bootst-e4e5c08b",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-fix-native-windows-release-activation-and-bootstrap/.task/session.json",
+  "createdAt": "2026-12-08T03:19:30.403Z"
+}
