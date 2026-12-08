@@ -225,6 +225,7 @@ describe('hosted OS installer release worker', () => {
     const body = await response.text();
     expect(body).toContain('Start-Process powershell.exe');
     expect(body).toContain('-Verb RunAs');
+    expect(body).toContain('$consueloElevatedPath = [string][char]34 + $consueloElevatedScript + [char]34');
     expect(body).toContain("Invoke-WebRequest -UseBasicParsing -Uri 'https://install.consuelohq.com/os.ps1'");
     expect(body).toContain(`/os/releases/${objectKey}`);
     expect(body).toContain(archiveDigest.slice('sha256:'.length));
