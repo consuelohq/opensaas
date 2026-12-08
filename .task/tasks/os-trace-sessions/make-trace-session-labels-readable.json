@@ -1,0 +1,16 @@
+{
+  "area": "os-trace-sessions",
+  "stream": "stream/os-trace-sessions",
+  "taskBranch": "task/os-trace-sessions/make-trace-session-labels-readable",
+  "baseBranch": "stream/os-trace-sessions",
+  "sourceBranch": "stream/os-trace-sessions",
+  "startFrom": "stream",
+  "prNumber": 2829,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2829",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-trace-sessions-make-trace-session-labels-readable",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_c2c37654aa47",
+  "tmuxSession": "opensaas-os-trace-sessions-make-trace-session-labels-readable-c2c37654",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-trace-sessions-make-trace-session-labels-readable/.task/session.json",
+  "createdAt": "2026-12-01T02:48:32.371Z"
+}
