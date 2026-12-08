@@ -9,7 +9,7 @@ describe('release local platform bundle selection', () => {
     { platform: 'darwin', architecture: 'arm64', bundleId: sha('a') },
     { platform: 'darwin', architecture: 'x64', bundleId: sha('b') },
     { platform: 'linux', architecture: 'x64', bundleId: sha('c') },
-    { platform: 'win32', architecture: 'x64', bundleId: sha('d') },
+    { platform: 'windows', architecture: 'x64', bundleId: sha('d') },
   ];
 
   it('selects the exact platform runtime bundle instead of the release-set bundle', () => {
@@ -20,6 +20,9 @@ describe('release local platform bundle selection', () => {
   });
 
   it('fails closed when the signed release does not publish the operator platform', () => {
+    expect(selectReleasePlatformBundleId(platforms, {
+      platform: 'win32', architecture: 'x64',
+    })).toBe(sha('d'));
     expect(() => selectReleasePlatformBundleId(platforms, {
       platform: 'linux',
       architecture: 'arm64',

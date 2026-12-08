@@ -640,7 +640,9 @@ async function main() {
   const bootstrap = materializeHostedBootstrap(
     readFileSync(bootstrapPath, 'utf8'),
   );
-  const windowsBootstrap = readFileSync(windowsBootstrapPath, 'utf8');
+  const windowsBootstrap = materializeHostedBootstrap(
+    readFileSync(windowsBootstrapPath, 'utf8'),
+  );
   const trustedKeys = trustedReleaseKeysJson();
   const sha256 = createHash('sha256').update(bootstrap).digest('hex');
   const installUrl = `https://${options.domain}${options.pathname}`;
