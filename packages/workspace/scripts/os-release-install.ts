@@ -401,7 +401,7 @@ const windowsInstallerResponse = async (request, env, url) => {
       '    $consueloElevatedScript = Join-Path ([IO.Path]::GetTempPath()) (\"consuelo-os-\" + [guid]::NewGuid().ToString(\"N\") + \".ps1\")\\n' +
       '    try {\\n' +
       '      Invoke-WebRequest -UseBasicParsing -Uri ' + powerShellQuote(installerUrl) + ' -OutFile $consueloElevatedScript\\n' +
-      '      $consueloElevatedPath = \"\\\"\" + $consueloElevatedScript.Replace(\"\\\"\", \"\\\"\\\"\") + \"\\\"\"\\n' +
+      '      $consueloElevatedPath = [string][char]34 + $consueloElevatedScript + [char]34\\n' +
       '      $consueloProcess = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(' +
         powerShellQuote('-NoProfile') + ', ' + powerShellQuote('-ExecutionPolicy') + ', ' + powerShellQuote('Bypass') + ', ' + powerShellQuote('-File') + ', $consueloElevatedPath)\\n' +
       '      if ($consueloProcess.ExitCode -ne 0) { throw \"Elevated Consuelo OS installer exited with code $($consueloProcess.ExitCode).\" }\\n' +

@@ -1,0 +1,16 @@
+{
+  "area": "os",
+  "stream": "stream/os",
+  "taskBranch": "task/os/fix-public-windows-installer-powershell-quoting",
+  "baseBranch": "stream/os",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2844,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2844",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-fix-public-windows-installer-powershell-quoting",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_f1816d68de58",
+  "tmuxSession": "opensaas-os-fix-public-windows-installer-powershell-quoting-f1816d68",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-fix-public-windows-installer-powershell-quoting/.task/session.json",
+  "createdAt": "2026-12-08T03:00:17.551Z"
+}
