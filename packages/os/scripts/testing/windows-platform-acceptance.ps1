@@ -51,6 +51,12 @@ try {
     throw 'Existing-Bun resolution did not reuse the persisted Bun-owned executable.'
   }
 
+  # Exercise the inbox Windows PowerShell used by the public install command.
+  $legacyBun = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bootstrap -ResolveBunOnly -SkipBunInstall | Select-Object -Last 1)
+  if ($LASTEXITCODE -ne 0 -or $legacyBun.Trim() -ne $ownedBun) {
+    throw 'Windows PowerShell 5.1 bootstrap preflight failed.'
+  }
+
   New-Item -ItemType Directory -Path (Split-Path $serviceHost), (Join-Path $release 'scripts\server'), (Split-Path $contentMarker) -Force | Out-Null
   Copy-Item -LiteralPath $ownedBun -Destination $serviceBun -Force
   if ((Get-FileHash -LiteralPath $ownedBun -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $serviceBun -Algorithm SHA256).Hash) {
@@ -74,6 +80,34 @@ process.on('SIGTERM', () => server.stop(true));
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json
   if ($LASTEXITCODE -ne 0) { throw 'Native Windows service installation failed.' }
   $installed = $true
+
+  # Prove the actual Windows file attributes pass the lifecycle trust reader.
+  $trustPath = Join-Path $consueloHome 'runtime\trusted-release-keys.json'
+  $priorTrust = $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64
+  try {
+    $fixture = '{"windows-acceptance":"-----BEGIN PUBLIC KEY-----\nfixture\n-----END PUBLIC KEY-----"}'
+    $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($fixture))
+    & {
+      . $bootstrap -ResolveBunOnly -SkipBunInstall | Out-Null
+      Set-ConsueloReleaseTrust -ResolvedHome $consueloHome
+    }
+    if (-not (Get-Item -LiteralPath $trustPath).IsReadOnly) {
+      throw 'Windows bootstrap trust file is not read-only.'
+    }
+    Push-Location $packageRoot
+    try {
+      & $ownedBun -e 'import { trustedReleaseKeysFromEnvironment } from "./scripts/lifecycle.ts"; import { join } from "node:path"; const keys = trustedReleaseKeysFromEnvironment(join(process.env.USERPROFILE, ".consuelo")); if (!keys["windows-acceptance"]) process.exit(1);'
+      if ($LASTEXITCODE -ne 0) { throw 'Native Windows lifecycle rejected its bootstrap trust file.' }
+    } finally {
+      Pop-Location
+    }
+  } finally {
+    $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64 = $priorTrust
+    if (Test-Path -LiteralPath $trustPath) {
+      (Get-Item -LiteralPath $trustPath).IsReadOnly = $false
+      Remove-Item -LiteralPath $trustPath -Force
+    }
+  }
 
   $deadline = [DateTime]::UtcNow.AddSeconds(30)
   do {

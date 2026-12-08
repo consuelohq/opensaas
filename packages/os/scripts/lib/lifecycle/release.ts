@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
+import { canonicalReleasePlatform } from '../release-platform-bundle';
 import {
   inspectRuntimeBundleArchive,
   missingRequiredRuntimeRecoveryCapabilities,
@@ -183,11 +184,11 @@ function resolveReleaseManifestPayload(
       }
     }
   }
-  const platform = target.platform ?? process.platform;
+  const platform = canonicalReleasePlatform(target.platform ?? process.platform);
   const architecture = target.architecture ?? process.arch;
   const selected = payload.platforms.find(
     (candidate) =>
-      candidate.platform === platform &&
+      canonicalReleasePlatform(candidate.platform) === platform &&
       candidate.architecture === architecture,
   );
   if (!selected) {
@@ -389,13 +390,13 @@ export function verifyDownloadedRuntimeBundle(
       'runtime bundle recovery capabilities do not match signed release manifest',
     );
   }
-  const expectedPlatform = target.platform ?? process.platform;
+  const expectedPlatform = canonicalReleasePlatform(target.platform ?? process.platform);
   const expectedArchitecture = target.architecture ?? process.arch;
   const updaterVersion =
     target.updaterVersion ??
     process.env.CONSUELO_LIFECYCLE_UPDATER_VERSION ??
     CURRENT_LIFECYCLE_UPDATER_VERSION;
-  if (manifest.platform !== expectedPlatform) {
+  if (canonicalReleasePlatform(manifest.platform) !== expectedPlatform) {
     throw lifecycleError(
       'BUNDLE_VERIFY_FAILED',
       `runtime bundle platform ${manifest.platform} does not match ${expectedPlatform}`,

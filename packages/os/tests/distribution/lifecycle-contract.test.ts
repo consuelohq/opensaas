@@ -63,6 +63,17 @@ describe('OS distribution lifecycle contracts', () => {
       releaseFingerprint: payload.releaseFingerprint,
       publishedAt: payload.promotedAt,
     });
+    const windowsPayload: ChannelManifestPayload = {
+      ...payload,
+      platforms: [{ ...payload.platforms[0], platform: 'windows', architecture: 'x64' }],
+    };
+    const windowsManifest = signer.sign(windowsPayload, '2026-07-29T12:00:01.000Z');
+    expect(verifySignedReleaseManifest(windowsManifest, { [keyId]: signer.publicKeyPem }, {
+      platform: 'win32', architecture: 'x64',
+    })).toMatchObject({ bundleId: payload.bundleId });
+    expect(() => verifySignedReleaseManifest(windowsManifest, { [keyId]: signer.publicKeyPem }, {
+      platform: 'win32', architecture: 'arm64',
+    })).toThrow();
   });
 
   it.todo('[Worker 04] should activate one verified runtime bundle on clean install');
