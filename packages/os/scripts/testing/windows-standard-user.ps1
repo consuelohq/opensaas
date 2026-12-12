@@ -3,7 +3,7 @@ param([ValidateSet('Platform','Candidate','Published')][string]$Test, [switch]$C
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$account = 'Consuelo Setup Test'
+$account = if ($Test -eq 'Platform') { 'Consuelo Host Test' } else { 'Consuelo Setup Test' }
 if ($Child) {
   $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
   $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -25,7 +25,18 @@ if ($Child) {
   if ($Test -eq 'Platform') {
     & "$PSScriptRoot\windows-platform-acceptance.ps1"
   } elseif ($Test -eq 'Candidate') {
-    & "$env:PUBLIC\ConsueloTestBun\bun.exe" "$PSScriptRoot\windows-installer-fixture.ts"
+    # Build and serve the signed fixture in a profile owned by this account.
+    # The checkout and the administrator's Bun cache stay private.
+    $fixtureRoot = Join-Path $env:TEMP 'release-input'
+    New-Item -ItemType Directory -Path $fixtureRoot | Out-Null
+    $runnerBun = Join-Path $fixtureRoot 'bun.exe'
+    Copy-Item -LiteralPath "$env:PUBLIC\ConsueloTestBun\bun.exe" -Destination $runnerBun
+    & tar.exe -xf "$env:PUBLIC\ConsueloTestBun\candidate.tar" -C $fixtureRoot
+    if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the Windows test inputs.' }
+    Set-Location -LiteralPath (Join-Path $fixtureRoot 'packages\os')
+    & $runnerBun install --production --frozen-lockfile
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the Windows fixture dependencies.' }
+    & $runnerBun .\scripts\testing\windows-installer-fixture.ts
     exit $LASTEXITCODE
   } else {
     & "$PSScriptRoot\windows-installer-acceptance.ps1"
@@ -46,6 +57,9 @@ try {
     $tools = Join-Path $env:PUBLIC 'ConsueloTestBun'
     New-Item -ItemType Directory -Force -Path $tools | Out-Null
     Copy-Item -LiteralPath (Get-Command bun.exe).Source -Destination (Join-Path $tools 'bun.exe')
+    $repo = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..\..").Path
+    & tar.exe -cf "$tools\candidate.tar" --exclude node_modules --exclude .git --exclude '.env*' -C $repo packages/os packages/workspace/scripts/os-release-install.ts packages/diff-cockpit/src/index.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Could not stage the Windows release inputs.' }
   }
   $cred = [Management.Automation.PSCredential]::new("$env:COMPUTERNAME\$account", $password)
   $stdout = Join-Path $env:RUNNER_TEMP 'consuelo-user-output.txt'
