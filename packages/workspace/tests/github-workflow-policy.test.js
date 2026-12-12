@@ -252,6 +252,22 @@ describe('GitHub workflow policy', () => {
     }
   });
 
+  test('reconciles only official ChatGPT MCP ranges from a protected main dispatch', () => {
+    const workflow = readWorkflow('consuelo-chatgpt-mcp-allowlist.yaml');
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    const job = workflow.jobs.reconcile;
+    expect(job.if).toContain("github.ref == 'refs/heads/main'");
+    expect(job.environment).toBe('consuelo / production');
+    expect(job.steps.filter((step) => step.env?.CLOUDFLARE_API_TOKEN)).toHaveLength(1);
+    const execution = job.steps.find((step) => step.env?.CLOUDFLARE_API_TOKEN);
+    expect(execution.env.CLOUDFLARE_API_TOKEN).toBe('${{ secrets.CLOUDFLARE_WAF_API_TOKEN }}');
+    expect(execution.run).toContain('python3 .github/scripts/reconcile_chatgpt_mcp_allowlist.py');
+    expect(execution.run).not.toContain('provision-managed-os-mcp-ingress-policy');
+    const result = spawnSync('python3', ['-B', '.github/scripts/test_reconcile_chatgpt_mcp_allowlist.py'], { cwd: repoRoot, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+  });
+
   test('does not retain privileged allowlist entries for deleted workflows', () => {
     const policy = readFileSync(
       join(repoRoot, 'packages/workspace/scripts/ci/check-github-workflows.cjs'),

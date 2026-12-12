@@ -1,0 +1,16 @@
+{
+  "area": "security",
+  "stream": "stream/security",
+  "taskBranch": "task/security/reconcile-official-chatgpt-mcp-provider-ranges-without-changing-firewall-rules",
+  "baseBranch": "stream/security",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2855,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2855",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-security-reconcile-official-chatgpt-mcp-provider-ranges-without-changing-firewall-rules",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_acc8a0546d68",
+  "tmuxSession": "opensaas-security-reconcile-official-chatgpt-mcp-provider-ranges-w-acc8a054",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-security-reconcile-official-chatgpt-mcp-provider-ranges-without-changing-firewall-rules/.task/session.json",
+  "createdAt": "2026-12-12T20:24:32.587Z"
+}
