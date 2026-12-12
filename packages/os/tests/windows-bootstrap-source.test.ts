@@ -104,6 +104,14 @@ describe('Windows PowerShell bootstrap source', () => {
 });
 
 describe('Windows native acceptance source', () => {
+  it('isolates the inbox PowerShell module path from the PowerShell 7 parent', () => {
+    const fixture = source('scripts/testing/windows-installer-fixture.ts');
+
+    expect(fixture).toContain("name.toLowerCase() !== 'psmodulepath'");
+    expect(fixture).toContain("PSModulePath: join(legacyPowerShellRoot, 'Modules')");
+    expect(fixture).toContain("join(legacyPowerShellRoot, 'powershell.exe')");
+  });
+
   it('does not shadow PowerShell HOME with a case-insensitive local variable', () => {
     const acceptance = source(
       'scripts/testing/windows-platform-acceptance.ps1',

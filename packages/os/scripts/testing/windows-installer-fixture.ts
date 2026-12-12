@@ -63,9 +63,15 @@ const server = Bun.serve({
   fetch(request) { return worker.fetch(request, { CONSUELO_OS_RELEASES: bucket }); },
 });
 try {
-  const result = Bun.spawn(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+  // Bun is launched by pwsh in CI; its Windows PowerShell child must not
+  // inherit the PowerShell 7 module directory (incompatible with .NET Framework).
+  const systemRoot = Object.entries(process.env).find(([name]) => name.toLowerCase() === 'systemroot')?.[1];
+  if (!systemRoot) throw new Error('Windows SystemRoot is required for installer acceptance.');
+  const legacyPowerShellRoot = join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+  const legacyEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
+  const result = Bun.spawn([join(legacyPowerShellRoot, 'powershell.exe'), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
     join(import.meta.dirname, 'windows-installer-acceptance.ps1'), '-Origin', server.url.origin], {
-    env: { ...process.env, CONSUELO_RELEASE_BASE_URL: server.url.origin + '/os/releases' },
+    env: { ...legacyEnvironment, PSModulePath: join(legacyPowerShellRoot, 'Modules'), CONSUELO_RELEASE_BASE_URL: server.url.origin + '/os/releases' },
     stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
   });
   process.exitCode = await result.exited;
