@@ -133,13 +133,14 @@ jobs:
 
       - name: Run native Windows platform acceptance
         if: matrix.name == 'windows'
-        shell: pwsh
+        shell: powershell
         working-directory: packages/os
-        run: ./scripts/testing/windows-platform-acceptance.ps1
+        run: ./scripts/testing/windows-standard-user.ps1 -Test Platform
 
       - name: Install the Windows release candidate from its downloaded launcher
         if: matrix.name == 'windows'
-        run: bun packages/os/scripts/testing/windows-installer-fixture.ts
+        shell: powershell
+        run: ./packages/os/scripts/testing/windows-standard-user.ps1 -Test Candidate
 
       - name: Remove Windows service build intermediates
         if: matrix.name == 'windows'
@@ -225,4 +226,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install and retry the public Windows download
         shell: powershell
-        run: ./packages/os/scripts/testing/windows-installer-acceptance.ps1
+        run: ./packages/os/scripts/testing/windows-standard-user.ps1 -Test Published

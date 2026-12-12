@@ -444,15 +444,7 @@ export function createReloadServiceController(input: {
           return;
         }
         if (platform === 'win32') {
-          const ownedServices = ['ConsueloOS', 'ConsueloPortless', 'ConsueloWatchdog'];
-          for (const service of ownedServices) {
-            await run('sc.exe', ['stop', service]);
-            const deleted = await run('sc.exe', ['delete', service]);
-            const detail = `${deleted.stdout}\n${deleted.stderr}`;
-            if (deleted.exitCode !== 0 && !/does not exist|1060/i.test(detail)) {
-              throw commandFailure(deleted, `service deletion failed for ${service}`);
-            }
-          }
+          throw new Error('Use the Windows user agent controller for uninstall.');
         }
       } catch (error: unknown) {
         throw new Error(

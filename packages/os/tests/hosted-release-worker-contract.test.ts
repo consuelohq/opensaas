@@ -223,12 +223,8 @@ describe('hosted OS installer release worker', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/x-powershell; charset=utf-8');
     const body = await response.text();
-    expect(body).toContain('Start-Process -FilePath $powershell');
-    expect(body).toContain('-Verb RunAs');
-    expect(body).not.toContain('$consueloElevatedScript');
-    expect(body).toContain('WindowsIdentity]::GetCurrent().User.Value');
-    expect(body).toContain('cancelled');
-    expect(body).toContain('https://install.consuelohq.com/os.ps1');
+    expect(body).not.toContain('-Verb RunAs');
+    expect(body).not.toContain('WindowsBuiltInRole]::Administrator');
     const launcherRequest = (method = 'GET') => generated.default.fetch(
       new Request('https://install.consuelohq.com/os.cmd', { method }),
       { CONSUELO_OS_RELEASES: { async get() { return { body: JSON.stringify(manifest) }; } } },
