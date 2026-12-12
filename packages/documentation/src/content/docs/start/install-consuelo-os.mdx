@@ -1,6 +1,6 @@
 ---
 title: Install Consuelo OS
-description: Install the local Consuelo OS runtime on a supported Mac and verify it is ready.
+description: Install the local Consuelo OS runtime on Windows or a supported Mac and verify it is ready.
 status: preview
 verifiedAt: 2026-09-22
 evidence:
@@ -33,7 +33,11 @@ import Warning from '../../../components/mintlify/Warning.astro';
 
 The installer sets up the local runtime and then walks you through workspace authorization, skills, agents, and the background service.
 
-## Requirements
+## Install on Windows
+
+On x64 Windows 10 22H2 or Windows 11, [download Consuelo Setup](https://install.consuelohq.com/os.cmd) and open it from Downloads. Setup opens its own PowerShell window. Approve the Windows administrator prompt for the account that should own the installation, then follow the workspace sign-in prompts. If you cancel, open the same file again.
+
+## Mac requirements
 
 The self-service local installer currently supports:
 
@@ -45,10 +49,10 @@ The self-service local installer currently supports:
 The installer expects standard macOS utilities such as `curl`, `tar`, `mktemp`, `launchctl`, `plutil`, `lsof`, and `script`. It installs or reuses Bun and `cloudflared`. Portless is optional; without it, Consuelo OS uses `http://127.0.0.1:46321` locally.
 
 <Warning>
-  The public local bootstrap stops on Linux and Windows. Do not treat an installation that bypasses this check as supported.
+  The shell command below is for macOS. Windows uses the setup download above.
 </Warning>
 
-## Run the installer
+## Run the Mac installer
 
 Open Terminal and run:
 

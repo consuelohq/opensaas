@@ -25,6 +25,7 @@ import {
   containsMachineSpecificAbsolutePath,
   inspectRuntimeBundleArchive,
   verifyRuntimeBundleArchive,
+  verifyRuntimeBundleInstalledEntries,
   type RuntimeBundleBuildOptions,
   type RuntimeBundleFile,
 } from '../../scripts/lib/distribution/runtime-bundle';
@@ -792,6 +793,24 @@ describe('runtime bundle contract', () => {
     expect(() => verifyRuntimeBundleArchive(missingEntries)).toThrow(
       'runtime bundle archive is missing hooks/dispatcher.js',
     );
+  });
+
+  it('verifies installed Windows modes without weakening archive or content checks', async () => {
+    const root = createFixture({
+      'native/windows-service/Program.cs': 'public static class Program {}\n',
+      'scripts/portable.sh': '#!/bin/bash\nexit 0\n',
+    });
+    writeFixtureFile(root, 'native/windows-service/bin/Release/Consuelo.Windows.Service.exe', 'fixture executable\n');
+    const built = await buildRuntimeBundle(buildOptions(root, { architecture: 'x64', platform: 'windows' }));
+    const { entries } = inspectRuntimeBundleArchive(built.archiveBytes);
+    const installed = entries.map((entry) => ({ ...entry, mode: 0o666 }));
+    expect(verifyRuntimeBundleInstalledEntries(installed, 'win32').bundleId).toBe(built.manifest.bundleId);
+    expect(() => verifyRuntimeBundleInstalledEntries(installed, 'linux')).toThrow('runtime bundle mode mismatch');
+    expect(() => verifyRuntimeBundleArchive(installed)).toThrow('runtime bundle mode mismatch');
+    expect(() => verifyRuntimeBundleInstalledEntries(installed.map((entry) => entry.path === 'scripts/os.ts' ? { ...entry, mode: 0o444 } : entry), 'win32')).toThrow('runtime bundle mode mismatch for scripts/os.ts');
+    expect(() => verifyRuntimeBundleInstalledEntries(installed.map((entry) => entry.path === 'scripts/os.ts' ? { ...entry, bytes: Buffer.from('tampered\n') } : entry), 'win32')).toThrow('runtime bundle digest mismatch for scripts/os.ts');
+    expect(() => verifyRuntimeBundleInstalledEntries(installed.filter((entry) => entry.path !== 'scripts/os.ts'), 'win32')).toThrow('runtime bundle archive is missing scripts/os.ts');
+    expect(() => verifyRuntimeBundleInstalledEntries([...installed, { path: 'unlisted.txt', mode: 0o666, bytes: Buffer.from('extra') }], 'win32')).toThrow('runtime bundle archive contains unlisted file');
   });
 
   it('rejects unsupported policy versions even when the bundle ID is recomputed', async () => {

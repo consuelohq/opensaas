@@ -38,7 +38,9 @@ try {
   $env:HOME = $testProfile
   $env:PATH = (($originalPath -split ';') | Where-Object { $_ -notmatch '(?i)bun' }) -join ';'
 
-  $ownedBun = (& $bootstrap -ResolveBunOnly | Select-Object -Last 1).Trim()
+  $ownedBun = & $bootstrap -ResolveBunOnly
+  if ($ownedBun -isnot [string]) { throw 'Clean-profile Bun resolution must return exactly one executable path.' }
+  $ownedBun = $ownedBun.Trim()
   if (-not (Test-Path -LiteralPath $ownedBun)) {
     throw 'Clean-profile Bun installation did not produce an executable.'
   }

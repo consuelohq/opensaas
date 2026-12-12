@@ -1022,7 +1022,25 @@ function assertManifestShape(manifest: RuntimeBundleManifest): void {
 export function verifyRuntimeBundleArchive(
   input: Buffer | Uint8Array | RuntimeBundleArchiveEntry[],
 ): RuntimeBundleManifest {
-  const entries = archiveEntriesFromInput(input);
+  return verifyRuntimeBundleEntries(archiveEntriesFromInput(input), (actual, expected) => actual === expected);
+}
+
+export function verifyRuntimeBundleInstalledEntries(
+  entries: RuntimeBundleArchiveEntry[],
+  platform: NodeJS.Platform = process.platform,
+): RuntimeBundleManifest {
+  // Windows file modes expose read/write attributes, not POSIX execute or
+  // group/other permissions. Archive headers are still verified exactly.
+  const modeMatches = platform === 'win32'
+    ? (actual: number, expected: number) => (actual & 0o600) === (expected & 0o600)
+    : (actual: number, expected: number) => actual === expected;
+  return verifyRuntimeBundleEntries(archiveEntriesFromInput(entries), modeMatches);
+}
+
+function verifyRuntimeBundleEntries(
+  entries: RuntimeBundleArchiveEntry[],
+  modeMatches: (actual: number, expected: number) => boolean,
+): RuntimeBundleManifest {
   const duplicatePaths = entries
     .map((entry) => entry.path)
     .filter((filePath, index, paths) => paths.indexOf(filePath) !== index);
@@ -1061,7 +1079,7 @@ export function verifyRuntimeBundleArchive(
     const entry = payloadEntries.get(file.path);
     if (!entry)
       throw new Error(`runtime bundle archive is missing ${file.path}`);
-    if (entry.mode !== file.mode)
+    if (!modeMatches(entry.mode, file.mode))
       throw new Error(`runtime bundle mode mismatch for ${file.path}`);
     if (
       entry.bytes.byteLength !== file.size ||

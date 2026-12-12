@@ -1,0 +1,16 @@
+{
+  "taskSession": "tsk_0619d1fe087a",
+  "tmuxSession": "opensaas-os-windows-hotfix-make-windows-setup-launchable-and-test-the-custo-0619d1fe",
+  "area": "os-windows-hotfix",
+  "stream": "stream/os-windows-hotfix",
+  "taskBranch": "task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows",
+  "branch": "task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-make-windows-setup-launchable-and-test-the-customer-install-on-windows",
+  "worktree": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-make-windows-setup-launchable-and-test-the-customer-install-on-windows",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "prNumber": 2851,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2851",
+  "createdAt": "2026-12-12T16:16:16.999Z",
+  "tmuxCreated": true,
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-make-windows-setup-launchable-and-test-the-customer-install-on-windows/.task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows/session.json"
+}

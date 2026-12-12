@@ -77,12 +77,25 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).toContain('https://bun.sh/install.ps1');
     expect(bootstrap).toContain('.bun\\bin\\bun.exe');
     expect(bootstrap).toContain("Join-Path $binDirectory 'bun.exe'");
-    expect(bootstrap).toContain('Copy-Item -LiteralPath $sourceBunExecutable');
-    expect(bootstrap).toContain('$sourceBunHash');
-    expect(bootstrap).toContain('$serviceBunHash');
+    expect(bootstrap).toContain('Copy-Item -LiteralPath $file.Source');
+    expect(bootstrap).toContain('$sourceHash');
+    expect(bootstrap).toContain('Get-FileHash -LiteralPath $file.Destination');
     expect(bootstrap).toContain('--bun $serviceBunExecutable');
     expect(bootstrap).toContain('BUN_BIN');
     expect(bootstrap).not.toMatch(/\bwsl\.exe\b/i);
+  });
+
+  it('keeps the Bun install output out of the returned executable path', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).toContain('& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer | Out-Host');
+    expect(bootstrap).toContain('if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ownedBun))');
+  });
+
+  it('installs bootstrap dependencies from the verified lockfile before running the lifecycle', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    const install = bootstrap.indexOf('install --frozen-lockfile --production');
+    expect(install).toBeGreaterThan(bootstrap.indexOf('checksum mismatch'));
+    expect(install).toBeLessThan(bootstrap.lastIndexOf("scripts\\lifecycle.ts"));
   });
 
   it('provides actionable execution-policy guidance without a dead browser helper', () => {
@@ -97,6 +110,14 @@ describe('Windows PowerShell bootstrap source', () => {
 });
 
 describe('Windows native acceptance source', () => {
+  it('isolates the inbox PowerShell module path from the PowerShell 7 parent', () => {
+    const fixture = source('scripts/testing/windows-installer-fixture.ts');
+
+    expect(fixture).toContain("name.toLowerCase() !== 'psmodulepath'");
+    expect(fixture).toContain("PSModulePath: join(legacyPowerShellRoot, 'Modules')");
+    expect(fixture).toContain("join(legacyPowerShellRoot, 'powershell.exe')");
+  });
+
   it('does not shadow PowerShell HOME with a case-insensitive local variable', () => {
     const acceptance = source(
       'scripts/testing/windows-platform-acceptance.ps1',

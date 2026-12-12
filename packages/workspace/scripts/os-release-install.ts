@@ -252,20 +252,64 @@ function run(command: string, args: string[], options: { allowFailure?: boolean 
   return result;
 }
 
+// Bind executable downloads to the release operator's configured origin.
+function windowsSetupSources(domain: string, pathname: string) {
+  if (!/^[a-z0-9.-]+(:[0-9]+)?$/i.test(domain) || !/^\/[a-z0-9/_-]+$/i.test(pathname)) {
+    throw new Error('Invalid Windows installer domain or path');
+  }
+  const scheme = /^127\.0\.0\.1:\d+$/.test(domain) ? 'http' : 'https';
+  const origin = scheme + '://' + domain;
+  const url = origin + pathname + '.ps1';
+  const invoke = "& ([ScriptBlock]::Create((Invoke-RestMethod -UseBasicParsing -ErrorAction Stop -Uri '" + url + "')))";
+  const launcher = [
+    '@echo off',
+    'setlocal',
+    'title Consuelo OS Setup',
+    'echo Starting Consuelo OS setup...',
+    '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -Command "' + invoke + '"',
+    'set "result=%errorlevel%"',
+    'if not "%result%"=="0" pause',
+    'exit /b %result%',
+    '',
+  ].join('\r\n');
+  const elevation = [
+    '$ErrorActionPreference = "Stop"',
+    '$identity = [Security.Principal.WindowsIdentity]::GetCurrent()',
+    '$principal = [Security.Principal.WindowsPrincipal]::new($identity)',
+    'if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {',
+    '  Write-Host "Windows will ask for permission to register the Consuelo OS background service."',
+    '  $sid = $identity.User.Value',
+    // A different credential would bind the browser, service and files to the wrong user.
+    '  $check = "if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne \'$sid\') { exit 42 }"',
+    "  $command = $check + '; " + invoke.replaceAll("'", "''") + "'",
+    '  $arguments = \'-NoLogo -NoProfile -Command "\' + $command + \'"\'',
+    '  $powershell = Join-Path ([Environment]::SystemDirectory) "WindowsPowerShell\\v1.0\\powershell.exe"',
+    '  try { $child = Start-Process -FilePath $powershell -Verb RunAs -Wait -PassThru -ArgumentList $arguments -ErrorAction Stop }',
+    '  catch { if ($_.Exception.NativeErrorCode -eq 1223) { throw "Setup was cancelled at the Windows permission prompt. Open Consuelo Setup to try again." }; throw }',
+    '  if ($child.ExitCode -eq 42) { throw "Windows supplied a different administrator account. Sign in to the Windows administrator account that will own Consuelo, then open setup again." }',
+    '  if ($child.ExitCode -ne 0) { throw "Consuelo setup failed in the administrator window (exit $($child.ExitCode))." }',
+    '  return',
+    '}',
+  ].join('\n');
+  return { origin, elevation, launcher };
+}
+
 export function buildWorkerSource(
   bootstrap: string,
-  options: Pick<Options, 'pathname'>,
+  options: Pick<Options, 'pathname'> & Partial<Pick<Options, 'domain'>>,
   sha256: string,
   windowsBootstrap = '',
   trustedKeysJson = '{}',
 ): string {
   const bootstrapLiteral = JSON.stringify(bootstrap);
   const windowsBootstrapLiteral = JSON.stringify(windowsBootstrap);
+  const windows = windowsSetupSources(options.domain ?? DEFAULT_DOMAIN, options.pathname);
   const pathLiteral = JSON.stringify(options.pathname);
   const shaLiteral = JSON.stringify(sha256);
 
   return `const BOOTSTRAP = ${bootstrapLiteral};
 const WINDOWS_BOOTSTRAP = ${windowsBootstrapLiteral};
+const WINDOWS_SETUP = ${JSON.stringify(windows)};
 const INSTALL_PATH = ${pathLiteral};
 const WINDOWS_INSTALL_PATH = \`\${INSTALL_PATH}.ps1\`;
 const RELEASE_PATH = \`\${INSTALL_PATH}/releases/\`;
@@ -392,24 +436,18 @@ const windowsInstallerResponse = async (request, env, url) => {
     const manifest = JSON.parse(manifestText);
     const payload = await verifyChannelManifest(manifest, 'stable');
     const bundle = resolveWindowsBundle(payload);
-    const bundleUrl = new URL(RELEASE_PATH + bundle.cloudflareObjectKey, url.origin).toString();
-    const installerUrl = new URL(WINDOWS_INSTALL_PATH, url.origin).toString();
-    const script =
-      '& {\\n' +
-      '  $consueloPrincipal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())\\n' +
-      '  if (-not $consueloPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {\\n' +
-      '    $consueloElevatedScript = Join-Path ([IO.Path]::GetTempPath()) (\"consuelo-os-\" + [guid]::NewGuid().ToString(\"N\") + \".ps1\")\\n' +
-      '    try {\\n' +
-      '      Invoke-WebRequest -UseBasicParsing -Uri ' + powerShellQuote(installerUrl) + ' -OutFile $consueloElevatedScript\\n' +
-      '      $consueloElevatedPath = [string][char]34 + $consueloElevatedScript + [char]34\\n' +
-      '      $consueloProcess = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(' +
-        powerShellQuote('-NoProfile') + ', ' + powerShellQuote('-ExecutionPolicy') + ', ' + powerShellQuote('Bypass') + ', ' + powerShellQuote('-File') + ', $consueloElevatedPath)\\n' +
-      '      if ($consueloProcess.ExitCode -ne 0) { throw \"Elevated Consuelo OS installer exited with code $($consueloProcess.ExitCode).\" }\\n' +
-      '    } finally {\\n' +
-      '      Remove-Item -LiteralPath $consueloElevatedScript -Force -ErrorAction SilentlyContinue\\n' +
-      '    }\\n' +
-      '    return\\n' +
-      '  }\\n' +
+    if (url.pathname === INSTALL_PATH + '.cmd') {
+      return new Response(request.method === 'HEAD' ? null : WINDOWS_SETUP.launcher, {
+        headers: {
+          'cache-control': 'public, max-age=60, must-revalidate',
+          'content-type': 'application/octet-stream',
+          'content-disposition': 'attachment; filename="ConsueloSetup.cmd"',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    }
+    const bundleUrl = new URL(RELEASE_PATH + bundle.cloudflareObjectKey, WINDOWS_SETUP.origin).toString();
+    const script = '& {\\n' + WINDOWS_SETUP.elevation + '\\n' +
       '  & {\\n' + WINDOWS_BOOTSTRAP.trimEnd() + '\\n  } -BundleUrl ' + powerShellQuote(bundleUrl) +
       ' -BundleSha256 ' + powerShellQuote(bundle.archiveDigest.slice('sha256:'.length)) + '\\n' +
       '}\\n';
@@ -442,7 +480,7 @@ export default {
         return Response.redirect(new URL(INSTALL_PATH, url.origin), 302);
       }
 
-      if (url.pathname === WINDOWS_INSTALL_PATH) {
+      if (url.pathname === WINDOWS_INSTALL_PATH || url.pathname === INSTALL_PATH + '.cmd') {
         return windowsInstallerResponse(request, env, url);
       }
 

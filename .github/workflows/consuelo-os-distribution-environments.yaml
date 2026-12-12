@@ -10,6 +10,7 @@ on:
       - '.github/workflows/consuelo-os-distribution-environments.yaml'
       - '.github/workflows/consuelo-os-runtime-publish.yaml'
       - 'packages/os/**'
+      - 'packages/workspace/scripts/os-release-install.ts'
       - 'packages/workspace/scripts/ci/run-changed-os-native-tests.mjs'
       - 'packages/workspace/tests/run-changed-os-native-tests.test.mjs'
       - 'packages/workspace/tests/github-workflow-policy.test.js'
@@ -22,12 +23,18 @@ on:
     paths:
       - '.github/workflows/consuelo-os-distribution-environments.yaml'
       - 'packages/os/**'
+      - 'packages/workspace/scripts/os-release-install.ts'
       - 'packages/workspace/scripts/ci/run-changed-os-native-tests.mjs'
       - 'packages/workspace/tests/run-changed-os-native-tests.test.mjs'
       - 'packages/workspace/tests/github-workflow-policy.test.js'
       - 'bun.lock'
       - 'package.json'
   workflow_dispatch:
+    inputs:
+      test_published_windows_setup:
+        description: Also install the current public Windows release on a clean runner
+        type: boolean
+        default: false
 concurrency:
   group: consuelo-os-distribution-${{ github.ref }}
   cancel-in-progress: true
@@ -130,6 +137,10 @@ jobs:
         working-directory: packages/os
         run: ./scripts/testing/windows-platform-acceptance.ps1
 
+      - name: Install the Windows release candidate from its downloaded launcher
+        if: matrix.name == 'windows'
+        run: bun packages/os/scripts/testing/windows-installer-fixture.ts
+
       - name: Remove Windows service build intermediates
         if: matrix.name == 'windows'
         shell: pwsh
@@ -205,3 +216,13 @@ jobs:
           tests/mcp-gateway.test.ts
           tests/security-gateway.test.ts
           tests/workspace-gateway-contract.test.ts
+
+  published-windows-setup:
+    if: github.event_name == 'workflow_dispatch' && inputs.test_published_windows_setup
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and retry the public Windows download
+        shell: powershell
+        run: ./packages/os/scripts/testing/windows-installer-acceptance.ps1
