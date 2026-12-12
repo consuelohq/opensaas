@@ -1,0 +1,16 @@
+{
+  "area": "os-windows-hotfix",
+  "stream": "stream/os-windows-hotfix",
+  "taskBranch": "task/os-windows-hotfix/fix-windows-connected-workspace-tunnel-readiness",
+  "baseBranch": "stream/os-windows-hotfix",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2853,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2853",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-fix-windows-connected-workspace-tunnel-readiness",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_67a4fa30710e",
+  "tmuxSession": "opensaas-os-windows-hotfix-fix-windows-connected-workspace-tunnel-readiness-67a4fa30",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-fix-windows-connected-workspace-tunnel-readiness/.task/session.json",
+  "createdAt": "2026-12-12T18:42:53.401Z"
+}
