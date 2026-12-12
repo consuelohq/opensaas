@@ -39,6 +39,7 @@ try {
   $env:HOME = $testProfile
   $env:PATH = (($originalPath -split ';') | Where-Object { $_ -notmatch '(?i)bun' }) -join ';'
 
+  Write-Host 'Checking Bun on a clean profile.'
   $ownedBun = & $bootstrap -ResolveBunOnly
   if ($ownedBun -isnot [string]) { throw 'Clean-profile Bun resolution must return exactly one executable path.' }
   $ownedBun = $ownedBun.Trim()
@@ -80,11 +81,13 @@ process.on('SIGTERM', () => server.stop(true));
   Set-Content -LiteralPath $workspaceMarker -Encoding utf8 -Value '{"workspace":"preserve"}'
   Set-Content -LiteralPath $contentMarker -Encoding utf8 -Value 'preserve'
 
+  Write-Host 'Starting native host.'
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json
   if ($LASTEXITCODE -ne 0) { throw 'Native Windows service installation failed.' }
   $installed = $true
 
   # Prove the actual Windows file attributes pass the lifecycle trust reader.
+  Write-Host 'Checking release trust.'
   $trustPath = Join-Path $consueloHome 'runtime\trusted-release-keys.json'
   $priorTrust = $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64
   try {
@@ -99,7 +102,8 @@ process.on('SIGTERM', () => server.stop(true));
     }
     Push-Location $packageRoot
     try {
-      & $ownedBun -e 'import { trustedReleaseKeysFromEnvironment } from "./scripts/lifecycle.ts"; import { join } from "node:path"; const keys = trustedReleaseKeysFromEnvironment(join(process.env.USERPROFILE, ".consuelo")); if (!keys["windows-acceptance"]) process.exit(1);'
+      & $ownedBun -e "import { trustedReleaseKeysFromEnvironment } from './scripts/lifecycle.ts'; import { join } from 'node:path'; const keys = trustedReleaseKeysFromEnvironment(join(process.env.USERPROFILE, '.consuelo')); if (!keys['windows-acceptance']) process.exit(1);"
+
       if ($LASTEXITCODE -ne 0) { throw 'Native Windows lifecycle rejected its bootstrap trust file.' }
     } finally {
       Pop-Location
@@ -124,6 +128,7 @@ process.on('SIGTERM', () => server.stop(true));
   } while (-not $health -and [DateTime]::UtcNow -lt $deadline)
   if (-not $health -or $health.name -ne 'consuelo-os') { throw 'Native Windows service health did not become ready.' }
 
+  Write-Host 'Checking startup entry, restart and uninstall.'
   $startup = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').ConsueloOS
   if (-not $startup.Contains($serviceHost) -or -not $startup.Contains('--user-agent')) { throw 'No user sign-in entry.' }
   if (Get-Service ConsueloOS -ErrorAction SilentlyContinue) { throw 'Unexpected machine service.' }
@@ -154,6 +159,7 @@ process.on('SIGTERM', () => server.stop(true));
 
   Copy-Item -LiteralPath $ownedBun -Destination $serviceBun -Force
   Copy-Item -LiteralPath $builtService -Destination $serviceHost -Force
+  Write-Host 'Starting native host.'
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Windows service reinstall failed.' }
   $installed = $true

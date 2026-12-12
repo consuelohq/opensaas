@@ -20,7 +20,29 @@ started: 2026-12-12
 
 ## files changed
 
-- none yet
+- `.github/workflows/consuelo-os-distribution-environments.yaml`
+- `packages/documentation/src/content/docs/start/install-consuelo-os.mdx`
+- `packages/os/docs/windows-platform.md`
+- `packages/os/native/windows-service/Consuelo.Windows.Service.csproj`
+- `packages/os/native/windows-service/Program.cs`
+- `packages/os/scripts/bootstrap.ps1`
+- `packages/os/scripts/lib/code-call/service.ts`
+- `packages/os/scripts/lib/lifecycle/service.ts`
+- `packages/os/scripts/lib/windows-platform.ts`
+- `packages/os/scripts/lib/work-session-protection.ts`
+- `packages/os/scripts/os.ts`
+- `packages/os/scripts/session-start.ts`
+- `packages/os/scripts/testing/windows-installer-acceptance.ps1`
+- `packages/os/scripts/testing/windows-installer-fixture.ts`
+- `packages/os/scripts/testing/windows-platform-acceptance.ps1`
+- `packages/os/tests/audit/fixtures/script-parity-classifications.json`
+- `packages/os/tests/hosted-release-worker-contract.test.ts`
+- `packages/os/tests/windows-bootstrap-source.test.ts`
+- `packages/os/tests/windows-platform.test.ts`
+- `packages/os/tests/work-session-fs.test.ts`
+- `packages/workspace/scripts/os-release-install.ts`
+- `packages/os/scripts/testing/windows-standard-user.ps1`
+
 
 ## workspace-owned: files changed
 
@@ -70,3 +92,5 @@ bun run task:finish
 - Added signed Windows MCP steering, work session, project read/write, retry, unsigned request rejection, identity and lifecycle checks to the existing Windows lane.
 - Local Windows, worker and work-session tests passed (58 passed, 1 skipped). Script inventory audit passed after classifying the test harness. Initial full local gate encountered ENOSPC during unrelated media tests. Removed only completed synthetic temp test fixtures. Added operation-specific diagnostics after review.
 - Desktop credential sign-in and secure-desktop UAC remain interactive. User sign-out takes the agent offline. Windows work-session edits route through structured tools, preserving the existing fail-closed sandbox boundary.
+
+- The first candidate passed all 21 local suites and GitHub aggregate verification. The Windows job built the host but stalled in platform acceptance. Cancelled the superseded job, isolated process handles for the persistent Windows host, corrected PowerShell 5.1 quotes in the trust check, and added progress and per-phase deadlines.

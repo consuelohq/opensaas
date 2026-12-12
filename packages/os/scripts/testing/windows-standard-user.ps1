@@ -52,7 +52,12 @@ try {
   $stderr = Join-Path $env:RUNNER_TEMP 'consuelo-user-errors.txt'
   $childProcess = Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory $env:PUBLIC -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ""$PSCommandPath"" -Test $Test -Child"
   $null = $childProcess.Handle
-  if (-not $childProcess.WaitForExit(900000)) { throw 'Standard-user Windows test timed out.' }
+  $deadline = [DateTime]::UtcNow.AddMinutes($(if ($Test -eq 'Platform') { 3 } else { 11 }))
+  while (-not $childProcess.WaitForExit(30000)) {
+    Get-Content -LiteralPath $stdout -Tail 3
+    Get-Content -LiteralPath $stderr -Tail 3
+    if ([DateTime]::UtcNow -gt $deadline) { throw 'Standard-user Windows test timed out.' }
+  }
   $childProcess.WaitForExit()
   Get-Content -LiteralPath $stdout -Tail 55
   Get-Content -LiteralPath $stderr -Tail 45

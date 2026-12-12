@@ -407,14 +407,23 @@ namespace Consuelo.Windows.Service
                 }
                 if (HasArgument(args, "--start"))
                 {
-                    using (var host = Process.Start(new ProcessStartInfo {
-                        FileName = executable, Arguments = arguments, UseShellExecute = false,
-                        WorkingDirectory = Path.GetDirectoryName(executable), CreateNoWindow = true,
-                    }))
+                    // Never inherit the CLI's pipes. A long-lived host keeping a
+                    // writer open would prevent the installer from seeing EOF.
+                    var startup = new STARTUPINFO();
+                    startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                    PROCESS_INFORMATION host;
+                    if (!CreateProcessW(executable, new StringBuilder(command), IntPtr.Zero,
+                        IntPtr.Zero, false, CREATE_NO_WINDOW | DETACHED_PROCESS, IntPtr.Zero,
+                        Path.GetDirectoryName(executable), ref startup, out host))
+                    {
+                        throw new InvalidOperationException("Could not start Windows user agent (Win32 " + Marshal.GetLastWin32Error() + ")");
+                    }
+                    CloseHandle(host.hThread);
+                    try
                     {
                         for (var i = 0; i < 100; i++)
                         {
-                            if (host.WaitForExit(100)) return 1;
+                            if (WaitForSingleObject(host.hProcess, 100) != 258) return 1; // WAIT_TIMEOUT
                             EventWaitHandle ready;
                             if (EventWaitHandle.TryOpenExisting(name, out ready))
                             {
@@ -423,6 +432,10 @@ namespace Consuelo.Windows.Service
                             }
                         }
                         throw new TimeoutException("Windows agent did not start.");
+                    }
+                    finally
+                    {
+                        CloseHandle(host.hProcess);
                     }
                 }
                 if (!HasArgument(args, "--user-agent")) return 1;
@@ -658,6 +671,9 @@ namespace Consuelo.Windows.Service
             [In] ref STARTUPINFO startupInfo,
             out PROCESS_INFORMATION processInformation
         );
+
+        [DllImport("kernel32.dll")]
+        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
 
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);

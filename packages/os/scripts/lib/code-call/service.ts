@@ -198,7 +198,7 @@ export function executeCodeCallEffect(input: CodeCallInput, context: CodeCallCon
         return yield* Effect.fail(codeCallServiceError({
           envelopeCode: 'CODE_CALL_VALIDATION_ERROR',
           message: process.platform === 'win32'
-            ? 'Windows work sessions support fs.read, fs.write and fs.apply_patch. Use those tools with the same workSession. Sandboxed command execution is unavailable.'
+            ? 'Command containment is unavailable in Windows work sessions. Use fs.read, fs.write and fs.apply_patch with the same workSession.'
             : 'workSession edit containment is unavailable on this node. Use a supported structured tool or mac.call as the emergency host escape hatch.',
           detectedMistakeClass: 'containment_unavailable',
           cwd: cwdResolution.cwd,

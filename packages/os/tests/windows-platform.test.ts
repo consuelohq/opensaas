@@ -255,6 +255,8 @@ describe('Windows native service and workflow source contracts', () => {
 
     expect(service).not.toContain('ServiceBase');
     expect(service).toContain('Registry.CurrentUser');
+    expect(service).toMatch(/CreateProcessW\(executable,[\s\S]*?IntPtr.Zero, false, CREATE_NO_WINDOW/);
+    expect(service).toContain('CloseHandle(host.hProcess)');
     expect(service).toContain('WindowsBuiltInRole.Administrator');
     expect(service).toContain('WindowsIdentity.GetCurrent()');
     expect(service).toContain('settings.UserSid');
