@@ -261,6 +261,8 @@ describe('GitHub workflow policy', () => {
     expect(job.environment).toBe('consuelo / production');
     expect(job.steps.filter((step) => step.env?.CLOUDFLARE_API_TOKEN)).toHaveLength(1);
     const execution = job.steps.find((step) => step.env?.CLOUDFLARE_API_TOKEN);
+    expect(workflow.on.workflow_dispatch.inputs.apply.default).toBe(false);
+    expect(job.steps.findIndex((step) => step.run === 'python3 -B .github/scripts/test_reconcile_chatgpt_mcp_allowlist.py')).toBeLessThan(job.steps.indexOf(execution));
     expect(execution.env.CLOUDFLARE_API_TOKEN).toBe('${{ secrets.CLOUDFLARE_WAF_API_TOKEN }}');
     expect(execution.run).toContain('python3 .github/scripts/reconcile_chatgpt_mcp_allowlist.py');
     expect(execution.run).not.toContain('provision-managed-os-mcp-ingress-policy');

@@ -1,10 +1,17 @@
 import ipaddress
 import unittest
 
-from reconcile_chatgpt_mcp_allowlist import missing_ranges, official_ranges, reconcile
+from reconcile_chatgpt_mcp_allowlist import Cloudflare, missing_ranges, official_ranges, reconcile
 
 
 class AllowlistTest(unittest.TestCase):
+    def test_normalizes_credential_without_disclosing_invalid_value(self):
+        client = Cloudflare(" fixture-token\r\n", "a" * 32)
+        self.assertEqual(client.token, "fixture-token")
+        for token in ("fixture\nsecret", "fixture\x00secret", "  "):
+            with self.subTest(token_length=len(token)), self.assertRaisesRegex(ValueError, "Invalid Cloudflare API credential"):
+                Cloudflare(token, "a" * 32)
+
     def test_only_missing_official_networks_are_added(self):
         official = official_ranges({"prefixes": [
             {"ipv4Prefix": "134.138.52.16/28"},
