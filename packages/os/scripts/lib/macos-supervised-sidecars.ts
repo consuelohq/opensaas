@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -151,14 +152,61 @@ function defaultSpawn(spec: MacosSupervisedSidecarSpec): MacosSidecarProcessHand
   };
 }
 
-export async function startMacosSupervisedSidecars(input: {
+/** Existing Windows installs already have these private connector files. Never
+ * read the tunnel token into arguments or trust an executable from PATH. */
+export function resolveWindowsSupervisedSidecarSpecs(input: {
+  consueloHome: string;
+  runtimeRoot: string;
+  environment?: NodeJS.ProcessEnv;
+}): MacosSupervisedSidecarSpec[] {
+  const configPath = path.join(input.consueloHome, 'config.json');
+  if (!existsSync(configPath)) return [];
+  const config = JSON.parse(readFileSync(configPath, 'utf8')) as { connector?: { id?: string; transport?: string; status?: string } };
+  if (config.connector?.transport !== 'cloudflare-tunnel') return [];
+  if (!config.connector.id?.trim() || config.connector.status !== 'configured') {
+    throw new Error('Windows connector configuration is invalid');
+  }
+  const caddy = path.join(input.consueloHome, 'bin', 'caddy.exe');
+  const cloudflared = path.join(input.consueloHome, 'bin', 'cloudflared.exe');
+  const caddyfile = path.join(input.consueloHome, 'node', 'caddy', 'Caddyfile');
+  const token = path.join(input.consueloHome, 'node', 'security', 'generated', 'cloudflared-tunnel.token');
+  for (const file of [caddy, cloudflared, caddyfile, token]) {
+    if (!existsSync(file) || !lstatSync(file).isFile()) {
+      throw new Error(`managed Windows connector dependency is missing or invalid: ${path.basename(file)}; rerun the verified installer`);
+    }
+  }
+  const runtimeDir = path.join(input.consueloHome, 'node', 'runs', 'supervised-sidecars');
+  const environment = Object.fromEntries(Object.entries(input.environment ?? process.env).filter(([key]) =>
+    /^(systemroot|windir|systemdrive|path|temp|tmp|userprofile|home|programdata|comspec|pathext)$/i.test(key),
+  ));
+  environment.APPDATA = runtimeDir;
+  environment.LOCALAPPDATA = runtimeDir;
+  return [
+    { id: 'caddy', command: [caddy, 'run', '--config', caddyfile, '--adapter', 'caddyfile'], cwd: input.runtimeRoot, environment, pidFile: path.join(runtimeDir, 'caddy.pid') },
+    { id: 'cloudflared', command: [cloudflared, 'tunnel', '--no-autoupdate', 'run', '--token-file', token, '--url', 'http://127.0.0.1:46320'], cwd: input.runtimeRoot, environment, pidFile: path.join(runtimeDir, 'cloudflared.pid') },
+  ];
+}
+
+type SupervisedSidecarsInput = {
   consueloHome: string;
   runtimeRoot: () => string;
   environment?: NodeJS.ProcessEnv;
   spawnProcess?: (spec: MacosSupervisedSidecarSpec) => MacosSidecarProcessHandle;
   restartDelayMs?: number;
   onError?: (error: unknown) => void;
-}): Promise<MacosSupervisedSidecars> {
+};
+
+export function startMacosSupervisedSidecars(input: SupervisedSidecarsInput): Promise<MacosSupervisedSidecars> {
+  return startSupervisedSidecars(input, 'darwin');
+}
+
+export function startWindowsSupervisedSidecars(input: SupervisedSidecarsInput): Promise<MacosSupervisedSidecars> {
+  return startSupervisedSidecars(input, 'win32');
+}
+
+async function startSupervisedSidecars(input: SupervisedSidecarsInput, platform: 'darwin' | 'win32'): Promise<MacosSupervisedSidecars> {
+  const resolveSpecs = platform === 'win32' ? resolveWindowsSupervisedSidecarSpecs : resolveMacosSupervisedSidecarSpecs;
+  const platformLabel = platform === 'win32' ? 'Windows' : 'macOS';
   const environment = input.environment ?? process.env;
   const spawnProcess = input.spawnProcess ?? defaultSpawn;
   const restartDelayMs = input.restartDelayMs ?? 500;
@@ -197,10 +245,10 @@ export async function startMacosSupervisedSidecars(input: {
       active.delete(spec.id);
       rmSync(spec.pidFile, { force: true });
       if (stopping) return;
-      report(new Error(`macOS supervised sidecar ${spec.id} exited ${exitCode}; restarting`));
+      report(new Error(`${platformLabel} supervised sidecar ${spec.id} exited ${exitCode}; restarting`));
       await sleep(restartDelayMs);
       if (stopping) return;
-      const desired = resolveMacosSupervisedSidecarSpecs({
+      const desired = resolveSpecs({
         consueloHome: input.consueloHome,
         runtimeRoot: input.runtimeRoot(),
         environment,
@@ -232,7 +280,7 @@ export async function startMacosSupervisedSidecars(input: {
   };
 
   const reconcile = async (): Promise<void> => {
-    const desired = resolveMacosSupervisedSidecarSpecs({
+    const desired = resolveSpecs({
       consueloHome: input.consueloHome,
       runtimeRoot: input.runtimeRoot(),
       environment,
@@ -278,21 +326,29 @@ export async function startMacosSupervisedSidecars(input: {
     }
   };
 
-  await reconcile();
+  try {
+    await reconcile();
+  } catch (error: unknown) {
+    stopping = true;
+    const entries = [...active.values()];
+    active.clear();
+    await Promise.allSettled(entries.map(stopEntry));
+    throw error;
+  }
   const intervalSeconds = Number(environment.WORKSPACE_WATCHDOG_INTERVAL_SECONDS ?? '30');
   const intervalMs = Number.isInteger(intervalSeconds) && intervalSeconds > 0
     ? intervalSeconds * 1_000
     : 30_000;
-  void runWatchdog();
-  const watchdogTimer = setInterval(() => void runWatchdog(), intervalMs);
-  watchdogTimer.unref?.();
+  if (platform === 'darwin') void runWatchdog();
+  const watchdogTimer = platform === 'darwin' ? setInterval(() => void runWatchdog(), intervalMs) : undefined;
+  watchdogTimer?.unref?.();
 
   return {
     reconcile,
     async stop() {
       if (stopping) return;
       stopping = true;
-      clearInterval(watchdogTimer);
+      if (watchdogTimer) clearInterval(watchdogTimer);
       const entries = [...active.values()];
       active.clear();
       try {
@@ -302,7 +358,7 @@ export async function startMacosSupervisedSidecars(input: {
         );
         if (rejected) throw rejected.reason;
       } catch (error: unknown) {
-        throw new Error('macOS supervised sidecar cleanup failed', { cause: error });
+        throw new Error(`${platformLabel} supervised sidecar cleanup failed`, { cause: error });
       }
     },
   };
