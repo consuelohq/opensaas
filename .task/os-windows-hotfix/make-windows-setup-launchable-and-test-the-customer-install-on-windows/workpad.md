@@ -40,7 +40,12 @@ started: 2026-12-12
 
 ## files changed
 
-- `packages/os/scripts/testing/windows-installer-fixture.ts`
+- `packages/consuelo-website/src/components/home/HomeHero.astro`
+- `packages/consuelo-website/src/data/home-content.ts`
+- `packages/consuelo-website/src/data/site-links.ts`
+- `packages/consuelo-website/tests/website-structure.test.js`
+- `packages/os/scripts/bootstrap.ps1`
+- `packages/os/scripts/testing/windows-platform-acceptance.ps1`
 - `packages/os/tests/windows-bootstrap-source.test.ts`
 
 
@@ -61,6 +66,7 @@ started: 2026-12-12
 - 2026-12-12 16:36:43 `verify`: passed — OK
 - 2026-12-12 16:41:00 `verify`: passed — OK
 - 2026-12-12 16:42:08 `verify`: passed — OK
+- 2026-12-12 16:50:18 `verify`: passed — OK
 
 ## key decisions
 
@@ -76,7 +82,8 @@ started: 2026-12-12
 
 ## issues and recovery
 
-- none yet
+- Native job 150709727045: legacy PowerShell module import and elevation cancellation passed; fresh Bun installation polluted the returned executable path. Redirect child installer output to host, assert exactly one path. Website review finding resolved through typed content/link data. Local 35/35 focused OS and 23/23 website tests, website build and full verify passed; pushed 1064f896.
+- Native job 150711560005: clean install reached interactive onboarding, signed runtime download, production dependency installation and local activation. Activation failed closed on Windows filesystem mode mismatch for assets/consuelo-mark.png. Test-first installed-mode contract failed (new function absent), then 22/22 runtime-bundle tests passed. Separate installed-files verification compares only representable owner read/write bits on Windows; archive headers and POSIX file modes remain exact, all digest, inventory and manifest identity checks remain shared. Await native Windows proof.
 
 ---
 
@@ -101,8 +108,8 @@ bun run task:finish
 - `packages/os/scripts/install.ts`
 - `packages/os/scripts/lib/install-diagnostics.ts`
 - `packages/os/scripts/lifecycle.ts`
+- `packages/os/tests/distribution/runtime-bundle.test.ts`
 - `packages/workspace/scripts/os-release-install.ts`
+- `packages/workspace/scripts/task-pr.js`
 - `packages/workspace/senior-engineer.md`
 - `~/Consuelo/Skills/debugger/SKILL.md`
-
-- 2026-12-12 16:42:13 apply-patch: `.task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows/workpad.md`

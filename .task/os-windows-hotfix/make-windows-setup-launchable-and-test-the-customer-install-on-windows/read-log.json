@@ -5,9 +5,11 @@
     "packages/os/scripts/install.ts",
     "packages/os/scripts/lib/install-diagnostics.ts",
     "packages/os/scripts/lifecycle.ts",
+    "packages/os/tests/distribution/runtime-bundle.test.ts",
     "packages/workspace/scripts/os-release-install.ts",
+    "packages/workspace/scripts/task-pr.js",
     "packages/workspace/senior-engineer.md",
     "~/Consuelo/Skills/debugger/SKILL.md"
   ],
-  "updatedAt": "2026-12-12T16:41:57.369Z"
+  "updatedAt": "2026-12-12T16:49:41.788Z"
 }
