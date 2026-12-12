@@ -252,7 +252,7 @@ describe('session.start foundation', () => {
       randomUUID: () => '12345678-1234-4234-9234-123456789abc',
     });
 
-    expect(metadata.path).toContain(join('Library', 'Application Support', 'Consuelo Work Sessions'));
+    expect(metadata.path).toContain(join(...(process.platform === 'win32' ? ['AppData', 'Local'] : ['Library', 'Application Support']), 'Consuelo Work Sessions'));
     expect(metadata.path).toContain('voice-shortcut');
     expect(existsSync(metadata.path)).toBe(true);
   });

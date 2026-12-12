@@ -99,7 +99,7 @@ describe('workspace session.start compatibility', () => {
 
     expect(result.status, result.stderr).toBe(0);
     const output = JSON.parse(result.stdout) as { path: string; workSession: string };
-    expect(output.path).toContain(join('Library', 'Application Support', 'Consuelo Work Sessions', 'voice-shortcut-'));
+    expect(output.path).toContain(join(...(process.platform === 'win32' ? ['AppData', 'Local'] : ['Library', 'Application Support']), 'Consuelo Work Sessions', 'voice-shortcut-'));
     expect(output.path.startsWith(realpathSync(root))).toBe(true);
     expect(existsSync(output.path)).toBe(true);
     expect(output.workSession).toMatch(/^wrk_[A-Za-z0-9_-]{8,80}$/u);

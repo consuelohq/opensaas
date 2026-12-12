@@ -1,0 +1,16 @@
+{
+  "taskSession": "tsk_212cd2f62eb0",
+  "tmuxSession": "opensaas-os-windows-hotfix-keep-windows-service-migration-scoped-to-the-ins-212cd2f6",
+  "area": "os-windows-hotfix",
+  "stream": "stream/os-windows-hotfix",
+  "taskBranch": "task/os-windows-hotfix/keep-windows-service-migration-scoped-to-the-install-owner",
+  "branch": "task/os-windows-hotfix/keep-windows-service-migration-scoped-to-the-install-owner",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-keep-windows-service-migration-scoped-to-the-install-owner",
+  "worktree": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-keep-windows-service-migration-scoped-to-the-install-owner",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "prNumber": 2862,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2862",
+  "createdAt": "2026-12-12T22:49:53.409Z",
+  "tmuxCreated": true,
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-keep-windows-service-migration-scoped-to-the-install-owner/.task/os-windows-hotfix/keep-windows-service-migration-scoped-to-the-install-owner/session.json"
+}

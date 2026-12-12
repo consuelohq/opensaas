@@ -320,11 +320,18 @@ export function createWindowsServiceController(input: {
     async uninstall(options = {}) {
       try {
         if (options.dryRun) return;
-        checkPaths();
-        if (!fileSystem.exists(input.serviceHostExecutable)) return;
+        assertSupportedWindowsHost(host);
+        assertProtectedServiceExecutable({ home: paths.home, path: input.serviceHostExecutable, label: 'Windows user host' });
+        const ownedBun = win32.join(paths.home, 'bin', 'bun.exe');
+        if (!fileSystem.exists(input.serviceHostExecutable)) {
+          if (fileSystem.exists(paths.serviceConfig) || fileSystem.exists(ownedBun)) {
+            throw new Error('Windows user host is missing. Open Consuelo Setup to repair it before uninstalling.');
+          }
+          return;
+        }
         await requireSuccess('--stop');
         await requireSuccess('--unregister');
-        for (const path of [paths.serviceConfig, input.serviceHostExecutable, input.bunExecutable]) {
+        for (const path of [paths.serviceConfig, input.serviceHostExecutable, ownedBun]) {
           fileSystem.remove(path);
         }
       } catch (error: unknown) {
