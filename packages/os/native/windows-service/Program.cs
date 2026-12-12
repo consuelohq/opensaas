@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.ServiceProcess;
+using Microsoft.Win32;
+using System.Security.Principal;
+using System.Threading;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -11,6 +13,7 @@ namespace Consuelo.Windows.Service
 {
     internal sealed class RuntimeSettings
     {
+        public string UserSid { get; private set; }
         public string BunExecutable { get; private set; }
         public string ConsueloHome { get; private set; }
         public string RuntimeCurrent { get; private set; }
@@ -33,6 +36,7 @@ namespace Consuelo.Windows.Service
 
             var settings = new RuntimeSettings
             {
+                UserSid = RequiredText(values, "userSid"),
                 BunExecutable = RequiredPath(values, "bunExecutable", true),
                 ConsueloHome = RequiredPath(values, "consueloHome", false),
                 RuntimeCurrent = RequiredPath(values, "runtimeCurrent", false),
@@ -40,6 +44,10 @@ namespace Consuelo.Windows.Service
                 Logs = RequiredPath(values, "logs", false),
             };
 
+            if (!String.Equals(settings.UserSid, WindowsIdentity.GetCurrent().User.Value, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("This Windows installation belongs to another user.");
+            }
             if (!File.Exists(settings.BunExecutable))
             {
                 throw new InvalidOperationException("Persisted Bun executable is missing");
@@ -84,64 +92,54 @@ namespace Consuelo.Windows.Service
         }
     }
 
-    internal sealed class ConsueloService : ServiceBase
+    internal sealed class UserAgent
     {
         private readonly string configPath;
         private Process child;
         private IntPtr job = IntPtr.Zero;
         private StreamWriter output;
         private StreamWriter errors;
-        private bool stopping;
         private readonly object logLock = new object();
 
-        public ConsueloService(string configPath)
+        public UserAgent(string configPath)
         {
             this.configPath = configPath;
-            ServiceName = "ConsueloOS";
-            AutoLog = true;
-            CanStop = true;
-            CanShutdown = true;
         }
 
-        protected override void OnStart(string[] args)
+        // The user logon entry and lifecycle restarts use the same native host.
+        // Keep bounded recovery and job cleanup without a machine service.
+        public int Run(EventWaitHandle stop, EventWaitHandle ready)
         {
-            StartRuntime();
-        }
-
-        protected override void OnStop()
-        {
-            StopRuntime();
-        }
-
-        protected override void OnShutdown()
-        {
-            StopRuntime();
-            base.OnShutdown();
-        }
-
-        public void RunConsole()
-        {
-            StartRuntime();
-            Console.CancelKeyPress += delegate(object sender, ConsoleCancelEventArgs eventArgs)
+            for (var attempt = 0; attempt < 3; attempt++)
             {
-                eventArgs.Cancel = true;
-                StopRuntime();
-            };
-            if (child != null)
-            {
-                child.WaitForExit();
+                var started = DateTime.UtcNow;
+                try
+                {
+                    StartRuntime();
+                    ready.Set();
+                    while (!child.WaitForExit(250))
+                    {
+                        if (stop.WaitOne(0)) return 0;
+                    }
+                }
+                catch (Exception error)
+                {
+                    Program.LogFailure(configPath, error);
+                }
+                finally
+                {
+                    ready.Reset();
+                    StopRuntime();
+                }
+                if (DateTime.UtcNow - started > TimeSpan.FromMinutes(5)) attempt = 0;
+                if (attempt < 2 && stop.WaitOne(attempt == 0 ? 5000 : 15000)) return 0;
             }
+            return 1;
         }
 
         private void StartRuntime()
         {
-            stopping = false;
             var settings = RuntimeSettings.Load(configPath);
-            var homeParent = Directory.GetParent(settings.ConsueloHome);
-            if (homeParent == null)
-            {
-                throw new InvalidOperationException("consueloHome must not be a drive root");
-            }
             Directory.CreateDirectory(settings.Logs);
             output = OpenLog(Path.Combine(settings.Logs, "windows-service.out.log"));
             errors = OpenLog(Path.Combine(settings.Logs, "windows-service.err.log"));
@@ -158,12 +156,12 @@ namespace Consuelo.Windows.Service
                 RedirectStandardError = true,
             };
             start.EnvironmentVariables["CONSUELO_HOME"] = settings.ConsueloHome;
-            start.EnvironmentVariables["HOME"] = homeParent.FullName;
-            start.EnvironmentVariables["USERPROFILE"] = homeParent.FullName;
+            // A custom installation directory must never redefine the user's profile.
+            start.EnvironmentVariables["HOME"] = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             start.EnvironmentVariables["BUN_BIN"] = settings.BunExecutable;
             start.EnvironmentVariables["PATH"] = Path.GetDirectoryName(settings.BunExecutable) + ";" + start.EnvironmentVariables["PATH"];
 
-            child = new Process { StartInfo = start, EnableRaisingEvents = true };
+            child = new Process { StartInfo = start };
             child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
             {
                 if (eventArgs.Data != null) WriteLine(false, eventArgs.Data);
@@ -172,20 +170,16 @@ namespace Consuelo.Windows.Service
             {
                 if (eventArgs.Data != null) WriteLine(true, eventArgs.Data);
             };
-            child.Exited += delegate
+            try
             {
-                if (!stopping)
-                {
-                    Environment.Exit(child.ExitCode == 0 ? 1 : child.ExitCode);
-                }
-            };
-
-            if (!child.Start())
-            {
-                throw new InvalidOperationException("Bun runtime process did not start");
+                if (!child.Start()) throw new InvalidOperationException("Bun runtime process did not start");
             }
-            child.BeginOutputReadLine();
-            child.BeginErrorReadLine();
+            catch
+            {
+                child.Dispose();
+                child = null;
+                throw;
+            }
             try
             {
                 job = CreateKillOnCloseJob();
@@ -193,19 +187,18 @@ namespace Consuelo.Windows.Service
                 {
                     throw new InvalidOperationException("Bun runtime process could not join its Windows Job Object");
                 }
+                child.BeginOutputReadLine();
+                child.BeginErrorReadLine();
             }
             catch
             {
-                stopping = true;
                 try { child.Kill(); } catch (InvalidOperationException) { }
-                StopRuntime();
                 throw;
             }
         }
 
         private void StopRuntime()
         {
-            stopping = true;
             if (job != IntPtr.Zero)
             {
                 CloseHandle(job);
@@ -343,31 +336,154 @@ namespace Consuelo.Windows.Service
         private const uint CREATE_NO_WINDOW = 0x08000000;
         private const uint DETACHED_PROCESS = 0x00000008;
 
+        private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string StartupValue = "ConsueloOS";
+
+        internal static void LogFailure(string configPath, Exception error)
+        {
+            try
+            {
+                var directory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configPath), "..", "logs"));
+                Directory.CreateDirectory(directory);
+                File.AppendAllText(Path.Combine(directory, "windows-host.err.log"),
+                    DateTimeOffset.UtcNow.ToString("O") + " " + error.GetType().Name + ": " + error.Message + Environment.NewLine);
+            }
+            catch (Exception) { Console.Error.WriteLine(error.Message); }
+        }
+
         private static int Main(string[] args)
         {
             try
             {
-                var configPath = ReadArgument(args, "--config");
-                if (HasArgument(args, "--launch-lifecycle"))
+                using (var identity = WindowsIdentity.GetCurrent())
                 {
-                    LaunchLifecycleWorker(configPath, ArgumentsAfter(args, "--launch-lifecycle"));
-                    return 0;
+                    var user = new WindowsPrincipal(identity);
+                    if (identity.IsSystem || !identity.IsAuthenticated ||
+                        user.IsInRole(WindowsBuiltInRole.Administrator) ||
+                        !user.IsInRole(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null)))
+                    {
+                        throw new InvalidOperationException("Open Consuelo from your normal Windows user session.");
+                    }
+                    var configPath = ReadArgument(args, "--config");
+                    if (HasArgument(args, "--launch-lifecycle"))
+                    {
+                        LaunchLifecycleWorker(configPath, ArgumentsAfter(args, "--launch-lifecycle"));
+                        return 0;
+                    }
+                    try
+                    {
+                        return Control(args, configPath, identity.User.Value);
+                    }
+                    catch (Exception error)
+                    {
+                        if (HasArgument(args, "--user-agent")) LogFailure(configPath, error);
+                        throw;
+                    }
                 }
-                var service = new ConsueloService(configPath);
-                if (Environment.UserInteractive && HasArgument(args, "--console"))
-                {
-                    service.RunConsole();
-                }
-                else
-                {
-                    ServiceBase.Run(service);
-                }
-                return 0;
             }
             catch (Exception error)
             {
                 Console.Error.WriteLine(error.Message);
                 return 1;
+            }
+        }
+
+        private static int Control(string[] args, string configPath, string sid)
+        {
+            var executable = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            var arguments = "--user-agent --config " + QuoteArgument(configPath);
+            var command = QuoteArgument(executable) + " " + arguments;
+            // Local events never cross a Windows sign-in session. Only one Consuelo
+            // agent can own the loopback endpoint for this user at once.
+            var name = @"Local\ConsueloOS-" + sid;
+            var readyName = name + "-ready";
+            using (var key = Registry.CurrentUser.CreateSubKey(StartupKey))
+            {
+                var registered = key.GetValue(StartupValue) as string;
+                if (registered != null && !String.Equals(registered, command, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Another Consuelo installation owns the sign-in entry.");
+                if (HasArgument(args, "--register"))
+                {
+                    if (command.Length > 260) throw new InvalidOperationException("Windows startup path exceeds 260 characters.");
+                    key.SetValue(StartupValue, command, RegistryValueKind.String);
+                    return 0;
+                }
+                if (HasArgument(args, "--unregister"))
+                {
+                    key.DeleteValue(StartupValue, false);
+                    return 0;
+                }
+                if (HasArgument(args, "--stop"))
+                {
+                    EventWaitHandle signal;
+                    if (EventWaitHandle.TryOpenExisting(name, out signal))
+                    {
+                        using (signal) signal.Set();
+                        for (var i = 0; i < 150; i++)
+                        {
+                            Thread.Sleep(100);
+                            if (!EventWaitHandle.TryOpenExisting(name, out signal)) return 0;
+                            signal.Dispose();
+                        }
+                        throw new TimeoutException("Windows agent did not stop.");
+                    }
+                    return 0;
+                }
+                if (registered == null) return 4;
+                if (HasArgument(args, "--status"))
+                {
+                    EventWaitHandle signal;
+                    if (!EventWaitHandle.TryOpenExisting(readyName, out signal)) return 3;
+                    using (signal) return signal.WaitOne(0) ? 0 : 3;
+                }
+                if (HasArgument(args, "--start"))
+                {
+                    // Never inherit the CLI's pipes. A long-lived host keeping a
+                    // writer open would prevent the installer from seeing EOF.
+                    var startup = new STARTUPINFO();
+                    startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                    PROCESS_INFORMATION host;
+                    if (!CreateProcessW(executable, new StringBuilder(command), IntPtr.Zero,
+                        IntPtr.Zero, false, CREATE_NO_WINDOW | DETACHED_PROCESS, IntPtr.Zero,
+                        Path.GetDirectoryName(executable), ref startup, out host))
+                    {
+                        throw new InvalidOperationException("Could not start Windows user agent (Win32 " + Marshal.GetLastWin32Error() + ")");
+                    }
+                    CloseHandle(host.hThread);
+                    try
+                    {
+                        for (var i = 0; i < 100; i++)
+                        {
+                            if (WaitForSingleObject(host.hProcess, 100) != 258) return 1; // WAIT_TIMEOUT
+                            EventWaitHandle ready;
+                            if (EventWaitHandle.TryOpenExisting(readyName, out ready))
+                            {
+                                using (ready) { if (ready.WaitOne(0)) return 0; }
+                            }
+                        }
+                        // Cancel only the process we created. Closing its job
+                        // also releases a partially started runtime tree.
+                        if (!TerminateProcess(host.hProcess, 1) && WaitForSingleObject(host.hProcess, 0) != 0)
+                            throw new InvalidOperationException("Failed to cancel Windows agent startup.");
+                        if (WaitForSingleObject(host.hProcess, 5000) != 0)
+                            throw new TimeoutException("Windows agent cancellation did not complete.");
+                        throw new TimeoutException("Windows agent did not start. Check node/logs/windows-host.err.log.");
+                    }
+                    finally
+                    {
+                        CloseHandle(host.hProcess);
+                    }
+                }
+                if (!HasArgument(args, "--user-agent")) return 1;
+            }
+            bool created;
+            using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, name, out created))
+            {
+                if (!created) return 0;
+                using (var ready = new EventWaitHandle(false, EventResetMode.ManualReset, readyName))
+                {
+                    return new UserAgent(configPath).Run(stop, ready);
+                }
             }
         }
 
@@ -593,6 +709,12 @@ namespace Consuelo.Windows.Service
             [In] ref STARTUPINFO startupInfo,
             out PROCESS_INFORMATION processInformation
         );
+
+        [DllImport("kernel32.dll")]
+        private static extern bool TerminateProcess(IntPtr handle, uint exitCode);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
 
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);

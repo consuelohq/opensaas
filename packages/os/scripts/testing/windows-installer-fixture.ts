@@ -1,11 +1,12 @@
 // Serve the release worker and a signed Windows archive built from this checkout.
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { buildWorkerSource, materializeHostedBootstrap } from '../../../workspace/scripts/os-release-install';
 import { buildRuntimeBundle } from '../lib/distribution/runtime-bundle';
 import { createEd25519ChannelSigner } from '../lib/distribution/release-channels';
+import { createWorkspaceEdgeNodeHeaders } from '../lib/workspace-edge-node-auth';
 import { provisionLocalOs } from '../lib/install-state';
 import { generateWorkspaceDeviceKeyPair } from '../lib/workspace-device-login-client';
 
@@ -69,11 +70,12 @@ const server = Bun.serve({
 // The public installer first verifies both actual vendor executables. Only this
 // disposable CI phase substitutes a local tunnel process: no real Cloudflare
 // credentials or public routes are created, and production has no test override.
-async function acceptConnectedWorkspace(powershell: string, environment: NodeJS.ProcessEnv): Promise<void> {
+async function acceptConnectedWorkspace(environment: NodeJS.ProcessEnv): Promise<void> {
   if (process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted' || !process.env.RUNNER_TEMP) {
     throw new Error('Connected Windows acceptance requires a disposable GitHub-hosted Windows runner.');
   }
-  const profile = join(process.env.RUNNER_TEMP, 'Consuelo Customer Profile');
+  const profile = process.env.USERPROFILE;
+  if (!profile || !profile.toLowerCase().includes('consuelo setup test')) throw new Error('Expected the disposable Windows profile.');
   const home = join(profile, '.consuelo');
   const bun = join(home, 'bin', 'bun.exe');
   const caddy = join(home, 'bin', 'caddy.exe');
@@ -100,7 +102,7 @@ async function acceptConnectedWorkspace(powershell: string, environment: NodeJS.
   };
   await run([cloudflared, 'version']);
   await run([caddy, 'version']);
-  const stopService = () => run([powershell, '-NoProfile', '-NonInteractive', '-Command', "$s=Get-Service ConsueloOS; if ($s.Status -ne 'Stopped') { Stop-Service -InputObject $s -ErrorAction Stop; $s.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30)) }"]);
+  const stopAgent = () => run([join(home, 'bin', 'Consuelo.Windows.Service.exe'), '--stop', '--config', join(home, 'node', 'service', 'windows-service.json')]);
   const fixture = mkdtempSync(join(process.env.RUNNER_TEMP, 'consuelo-connected-'));
   const originalTunnel = join(fixture, 'cloudflared.original.exe');
   const certPath = join(fixture, 'ca.pem');
@@ -110,7 +112,7 @@ async function acceptConnectedWorkspace(powershell: string, environment: NodeJS.
   let proxy: ReturnType<typeof Bun.serve> | undefined;
   let signedRequests = 0;
   try {
-    await stopService();
+    await stopAgent();
     const openssl = Bun.which('openssl.exe') ?? join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'usr', 'bin', 'openssl.exe');
     await run([openssl, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-addext', 'basicConstraints=critical,CA:TRUE', '-keyout', keyPath, '-out', certPath]);
     writeFileSync(source, `import {readFileSync} from 'node:fs';
@@ -145,6 +147,12 @@ Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
       authorityOrigin: 'https://127.0.0.1:46881', cloudflareTunnelToken: fixtureToken,
       edgeRequestSigningSecret: 'wen_windows_acceptance_fixture_secret',
     } });
+    const steering = join(profile, 'Consuelo', 'Steering');
+    mkdirSync(steering, { recursive: true });
+    writeFileSync(join(steering, 'windows-test.md'), 'signed-in-user-steering-marker');
+    const project = join(profile, 'Projects', 'Windows sample');
+    mkdirSync(project, { recursive: true });
+    writeFileSync(join(project, 'input.txt'), 'signed-in-user-read-marker');
     const heartbeat = JSON.parse(readFileSync(configPath, 'utf8'));
     writeFileSync(configPath, JSON.stringify({ ...heartbeat, connectorHealthUrl: 'https://127.0.0.1:46881/health' }));
     const tokenDigest = digest(tokenPath);
@@ -168,11 +176,51 @@ Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
         return new Response(response.body, { status: response.status, headers: responseHeaders });
       } catch { return new Response('Fixture tunnel unavailable', { status: 503 }); }
     } });
-    // Actual lifecycle CLI -> service -> native Caddy -> simulated tunnel ->
+    // Actual lifecycle CLI -> user agent -> native Caddy -> simulated tunnel ->
     // signed MCP gate. The test CA is scoped to this child, never system trust.
     const env = { ...environment, HOME: profile, USERPROFILE: profile, CONSUELO_HOME: home, BUN_BIN: bun, CONSUELO_RELEASE_BASE_URL: server.url.origin + '/os/releases', NODE_EXTRA_CA_CERTS: certPath };
     await run([bun, join(runtime, 'scripts', 'lifecycle.ts'), 'install', '--home', home], env);
     if (signedRequests < 1) throw new Error('Connected Windows retry did not prove signed MCP through the supervised connector.');
+    // Exercise real tools through the same authenticated ingress, including the
+    // first directory read that failed under the old virtual account.
+    const call = async (name: string, args: Record<string, unknown>) => {
+      try {
+        const body = JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name, arguments: args } });
+        const headers = createWorkspaceEdgeNodeHeaders({
+          signingSecret: 'wen_windows_acceptance_fixture_secret',
+          workspaceId: 'workspace_windows_acceptance', nodeId: 'node_windows_acceptance',
+          connectorId: 'connector_windows_acceptance', surface: 'os', method: 'POST',
+          pathWithSearch: '/mcp', body, timestamp: String(Date.now()), nonce: crypto.randomUUID(),
+        });
+        const response = await fetch('http://127.0.0.1:46880/mcp', {
+          method: 'POST', headers: { ...headers, 'content-type': 'application/json', accept: 'application/json' }, body,
+          signal: AbortSignal.timeout(45000),
+        });
+        const payload = await response.json() as { result?: { isError?: boolean; content?: { text: string }[] } };
+        const text = payload.result?.content?.[0]?.text;
+        if (!response.ok || !text || payload.result?.isError) {
+          const code = text && name === 'call' ? JSON.parse(text).code : 'MCP_ERROR';
+          throw new Error(String(args.tool ?? name) + ' failed on Windows: HTTP ' + response.status + ' ' + code);
+        }
+        return text;
+      } catch (error: unknown) {
+        throw new Error('Windows acceptance failed while invoking ' + String(args.tool ?? name), { cause: error });
+      }
+    };
+    if (!(await call('get_steering', {})).includes('signed-in-user-steering-marker')) {
+      throw new Error('get_steering missed the signed-in user’s visible Steering folder.');
+    }
+    const workSession = JSON.parse(await call('call', { tool: 'session.start', input: { kind: 'work', path: project } })).data?.workSession;
+    if (!workSession) throw new Error('Missing Windows work session.');
+    const read = await call('call', { tool: 'fs.read', workSession, input: { path: 'input.txt', full: true } });
+    if (!read.includes('signed-in-user-read-marker')) throw new Error('Could not read a user project file.');
+    await call('call', { tool: 'fs.write', workSession, input: { path: 'output.txt', content: 'edited-by-agent' } });
+    if (readFileSync(join(project, 'output.txt'), 'utf8') !== 'edited-by-agent') throw new Error('User project edit missing.');
+    await call('call', { tool: 'fs.apply_patch', workSession, input: {
+      patchText: ['*** Begin Patch', '*** Update File: output.txt', '@@', '-edited-by-agent', '+patched-by-agent', '*** End Patch'].join('\n'),
+    } });
+    if (readFileSync(join(project, 'output.txt'), 'utf8').trim() !== 'patched-by-agent') throw new Error('User project patch missing.');
+    process.stdout.write('Signed get_steering and work-session read, write and patch passed as a standard Windows user.\n');
     const unsigned = await fetch('http://127.0.0.1:46880/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'unsigned-fixture', method: 'tools/list' }) });
     const unsignedBody = await unsigned.json().catch(() => null) as { result?: { tools?: unknown[] } } | null;
     if (unsigned.ok && Array.isArray(unsignedBody?.result?.tools)) throw new Error('Unsigned MCP passed the connected Windows gateway.');
@@ -180,7 +228,7 @@ Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
     process.stdout.write('Connected Windows acceptance passed: native Caddy and supervised fixture transport, signed MCP readiness, unsigned rejection and credential preservation.\n');
   } finally {
     proxy?.stop(true);
-    await stopService();
+    await stopAgent();
     if (existsSync(originalTunnel)) {
       rmSync(cloudflared, { force: true });
       renameSync(originalTunnel, cloudflared);
@@ -202,7 +250,7 @@ try {
     stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
   });
   process.exitCode = await result.exited;
-  if (process.exitCode === 0) await acceptConnectedWorkspace(join(legacyPowerShellRoot, 'powershell.exe'), legacyEnvironment);
+  if (process.exitCode === 0) await acceptConnectedWorkspace(legacyEnvironment);
 } finally {
   server.stop(true);
 }

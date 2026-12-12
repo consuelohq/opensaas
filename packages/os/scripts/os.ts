@@ -589,6 +589,14 @@ export function getSteering(options: {
       'Omit `nodeId` to use the workspace default node. If an explicit target is unknown, offline, or unavailable, fail closed instead of silently retrying on the default node.',
     );
   }
+  if (process.platform === 'win32') {
+    sections.push(
+      '',
+      '## Windows user files',
+      '',
+      'For files outside managed repositories, start session.start with kind "work" and the project directory. Pass workSession to fs.list, fs.read, fs.write and fs.apply_patch. Windows work sessions use these structured file tools because the code.call work-session sandbox requires macOS. Respect Windows access controls and ask the user before requesting additional permissions.',
+    );
+  }
   sections.push(readSteeringSnapshot({
     home: runtimePaths.home,
     packageRoot,

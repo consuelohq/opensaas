@@ -2085,6 +2085,10 @@
       "status": "os-only-needs-review",
       "reason": "scripts/testing/windows-platform-acceptance.ps1 exists only in the Consuelo OS script inventory; keep it under explicit parity review until standalone-only ownership is documented as intentional or reconciled."
     },
+    "scripts/testing/windows-standard-user.ps1": {
+      "status": "os-only-intentional",
+      "reason": "Runs native OS setup and lifecycle acceptance as a disposable Windows standard user."
+    },
     "scripts/tmp.js": {
       "status": "changed-needs-review",
       "reason": "scripts/tmp.js is classified from the current workspace/OS inventory and retains an explicit parity disposition for this repository state."

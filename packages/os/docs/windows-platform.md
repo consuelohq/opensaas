@@ -6,28 +6,23 @@ Consuelo OS supports native x64 Windows hosts beginning with Windows 10 22H2 (bu
 
 The Windows bootstrap is `scripts/bootstrap.ps1`. It downloads the Windows release artifact into a temporary directory, verifies its required SHA-256 digest, and only then extracts or executes release content. It reuses Bun when present or invokes Bun's official PowerShell installer, then creates a hash-verified service copy at `%USERPROFILE%\.consuelo\bin\bun.exe`. The service persists that protected absolute path, so startup never depends on an interactive user's `PATH` or access to the user's `.bun` directory.
 
-Download [Consuelo Setup](https://install.consuelohq.com/os.cmd), open it from Downloads, and approve the Windows permission prompt. Setup opens Windows PowerShell automatically. A Windows administrator account is required to register the background service. Sign in to the account that should own the installation. If you cancel setup, open the same download to retry.
+Download [Consuelo Setup](https://install.consuelohq.com/os.cmd) and open it normally from Downloads. Setup opens Windows PowerShell automatically. Use the account that owns your files. New installations do not need administrator rights.
 
-## Runtime and service model
+## Runtime and startup
 
-The logical Consuelo home remains `~/.consuelo/`; on Windows it maps to `%USERPROFILE%\.consuelo` unless explicitly overridden. Non-default profiles, alternate drives, and paths containing spaces are supported.
+The Windows host starts at sign-in via the current user's Run key. It uses that user's normal interactive token and profile for the supervisor, tools, worker processes and network helpers. Signing out stops availability until the next sign-in. Windows permissions, protected folders, and Consuelo work-session boundaries still apply. No password is stored and the host rejects an elevated token. The installation lives in %USERPROFILE%\.consuelo unless explicitly overridden. Changing this path does not relocate the user's visible Consuelo\Steering folder.
 
-Consuelo runs as the non-interactive `ConsueloOS` Windows Service Control Manager service under the passwordless, service-specific virtual account `NT SERVICE\ConsueloOS`. The service has:
+The native host retains bounded recovery restarts and a Windows Job Object to clean up child processes. Configuration contains paths and the owner's SID. The sign-in entry holds only the executable and arguments. Setup protects the private home and leaves user project permissions intact.
 
-- automatic boot startup;
-- a restricted service SID;
-- bounded recovery restarts;
-- a service DACL that grants the installing user query/start/stop rights without granting service reconfiguration;
-- a filesystem ACL limited to the installing user, Local System, and `NT SERVICE\ConsueloOS`;
-- a Windows Job Object configured to terminate the complete Bun process tree when the service stops or fails.
+## Upgrading the earlier Windows service
 
-The service configuration stores only absolute executable and runtime paths. Authorization material remains in Consuelo-owned state under the protected home and is not placed in SCM arguments, service environment registration, or the registry.
+Open the current setup download in the same Windows account. After verifying the release, setup checks the old service account and executable path. Windows asks once for permission to remove that machine registration. Only the fixed service deletion command runs as administrator. If you cancel, setup tries to restart the previous service and reports any restart failure. Retry by opening Setup again. A different account's installation is left alone.
 
 ## Shared lifecycle ownership
 
 Windows does not implement a separate updater. `scripts/lifecycle.ts` remains the single authority for signed release manifests, bundle verification, activation, health acceptance, update, rollback, repair, retention, and ownership-safe uninstall. Windows activation uses directory junctions, and digest bundle identities are mapped to Windows-safe release directory names without changing their signed manifest identity.
 
-Default uninstall removes the Consuelo-owned service, service configuration, service host, protected Bun copy, and runtime-owned paths while preserving workspace membership, node identity, provider authorization state, and user-modified content. Destructive node or user-content removal remains explicit through the shared lifecycle flags.
+Default uninstall removes the Consuelo sign-in entry, agent configuration, native host, protected Bun copy, and runtime-owned paths while preserving workspace membership, node identity, provider authorization state, and user-modified content. Destructive node or user-content removal remains explicit through the shared lifecycle flags.
 
 ## Authentication and diagnostics
 
@@ -41,7 +36,7 @@ bun run windows-platform -- diagnostics --json
 bun run lifecycle -- status --json
 ```
 
-Service stdout and stderr are written under `%USERPROFILE%\.consuelo\node\logs`. The platform diagnostics report the resolved Bun executable, service host, service configuration, active runtime junction, and log directory.
+Startup failures are recorded in windows-host.err.log. Agent stdout and stderr are written under `%USERPROFILE%\.consuelo\node\logs`. The platform diagnostics report the resolved Bun executable, service host, service configuration, active runtime junction, and log directory.
 
 ## Release and signing boundary
 
@@ -49,10 +44,4 @@ The task-owned CI lane compiles and behaviorally validates the Windows service h
 
 ## Real-device checkpoint
 
-Do not install or restart Consuelo OS on an operator workstation as part of automated validation. After the signed Windows artifact exists, the human checkpoint is an elevated PowerShell run on a disposable supported Windows machine:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -BundleUrl <signed-artifact-url> -BundleSha256 <sha256>
-```
-
-Expected result: the archive digest verifies, Bun is installed or reused, `ConsueloOS` reaches `RUNNING`, `http://127.0.0.1:46321/health` returns the Consuelo health envelope, and a default uninstall followed by reinstall preserves workspace and user-owned state.
+On a disposable supported Windows workstation, open Setup normally, complete browser sign-in, and check get_steering. Start a work session in an ordinary project folder and verify a file round trip. Sign out and back in and confirm the node reconnects. On a legacy installation, check that cancelling the one-time prompt leaves the existing service running, then approve on retry. Confirm the workspace identity and existing content are preserved.

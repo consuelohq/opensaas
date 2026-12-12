@@ -17,6 +17,30 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap.indexOf('Install-VerifiedWindowsConnectorDependencies -ResolvedHome')).toBeLessThan(bootstrap.indexOf('install-service `'));
     expect(source('scripts/server/supervisor.ts')).toContain('startWindowsSupervisedSidecars');
   });
+  it('only elevates a fixed legacy removal after account and path checks', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap.match(/-Verb RunAs/g)).toHaveLength(1);
+    expect(bootstrap).toContain("Start-Process -FilePath $sc -ArgumentList 'delete ConsueloOS' -Verb RunAs");
+    expect(bootstrap.indexOf('$registered.ImagePath -ne')).toBeLessThan(bootstrap.indexOf('Stop-Service'));
+    expect(bootstrap).toContain("$registered.ObjectName -ne 'NT SERVICE\\ConsueloOS'");
+    expect(bootstrap).toContain('Start-Service -Name ConsueloOS -ErrorAction Stop');
+    expect(bootstrap.indexOf('Assert-ConsueloStartupPath -ResolvedHome')).toBeGreaterThan(0);
+    expect(bootstrap.indexOf('Assert-ConsueloStartupPath -ResolvedHome')).toBeLessThan(bootstrap.indexOf('Remove-ConsueloLegacyService -ResolvedHome'));
+    expect(bootstrap).not.toContain('/grant');
+    expect(bootstrap).not.toContain('Run as administrator');
+  });
+
+  it('does not require a user to edit a custom home parent or drive ACL during migration', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).not.toContain('foreach ($directory in @($ResolvedHome, (Split-Path -Parent $ResolvedHome)))');
+    expect(bootstrap).toContain('if ($parent -eq $profileDirectory');
+    expect(bootstrap).toContain('GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])');
+    expect(bootstrap).toContain('$acl.RemoveAccessRuleSpecific($rule)');
+    expect(bootstrap).not.toContain('/remove:g');
+    expect(bootstrap).toContain('Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome');
+    expect(source('scripts/testing/windows-platform-acceptance.ps1')).toContain('Legacy cleanup changed an unrelated parent ACL.');
+  });
+
   it('preserves the public Home flag without shadowing PowerShell HOME', () => {
     const bootstrap = source('scripts/bootstrap.ps1');
 
@@ -63,7 +87,7 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).toContain('__CONSUELO_RELEASE_PUBLIC_KEYS_BASE64__');
     expect(bootstrap).toContain('trusted-release-keys.json');
     expect(bootstrap).toContain('IsReadOnly = $true');
-    expect(bootstrap.indexOf('Set-ConsueloReleaseTrust -ResolvedHome')).toBeGreaterThan(bootstrap.indexOf('install-service'));
+    expect(bootstrap.indexOf('Set-ConsueloReleaseTrust -ResolvedHome')).toBeLessThan(bootstrap.indexOf('Remove-ConsueloLegacyService -ResolvedHome'));
     expect(bootstrap.indexOf('Set-ConsueloReleaseTrust -ResolvedHome')).toBeLessThan(bootstrap.lastIndexOf("scripts\\lifecycle.ts"));
   });
 

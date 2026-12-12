@@ -19,7 +19,7 @@ function gh(args) {
 function findTaskMeta() {
   const currentBranch = execSync('git branch --show-current', { encoding: 'utf8' }).trim();
   let dir = process.cwd();
-  while (dir !== '/') {
+  while (dir !== path.dirname(dir)) {
     const p = path.join(dir, '.task', 'current.json');
     if (fs.existsSync(p)) {
       const data = JSON.parse(fs.readFileSync(p, 'utf8'));

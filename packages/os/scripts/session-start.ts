@@ -92,8 +92,7 @@ export function startWorkSession(input: {
     ? path.resolve(input.path)
     : path.join(
       userHome,
-      'Library',
-      'Application Support',
+      ...(process.platform === 'win32' ? ['AppData', 'Local'] : ['Library', 'Application Support']),
       'Consuelo Work Sessions',
       `${slugifyWorkSessionTitle(input.title)}-${nextUuid().replace(/-/gu, '').slice(0, 8)}`,
     );

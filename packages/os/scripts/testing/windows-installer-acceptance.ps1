@@ -1,53 +1,16 @@
 [CmdletBinding()]
-param([string]$Origin = 'https://install.consuelohq.com', [switch]$CheckHandoff)
+param([string]$Origin = 'https://install.consuelohq.com')
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if ($CheckHandoff) {
-  $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-  if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Expected a standard user token.' }
-  # CI cannot click the secure desktop. Capture the actual request at the UAC
-  # boundary and return the Windows cancellation error to the downloaded script.
-  function Start-Process {
-    [CmdletBinding()]
-    param($FilePath, $Verb, [switch]$Wait, [switch]$PassThru, $ArgumentList)
-    if ($Verb -ne 'RunAs' -or -not $Wait -or -not $PassThru -or
-        $FilePath -ne (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -or
-        -not $ArgumentList.Contains([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
-      throw 'Invalid prompt or account binding.'
-    }
-    throw [ComponentModel.Win32Exception]::new(1223)
-  }
-  try { & ([ScriptBlock]::Create((Invoke-RestMethod -UseBasicParsing "$Origin/os.ps1"))) }
-  catch { if ($_.Exception.Message -like '*cancelled at the Windows permission prompt*') { exit 0 }; throw }
-  throw 'Setup continued after a cancelled prompt.'
-}
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
-  throw 'This test registers a machine service and requires a disposable GitHub-hosted Windows runner.'
-}
-if (Get-Service ConsueloOS -ErrorAction SilentlyContinue) { throw 'ConsueloOS already exists on this runner.' }
-$username = 'ConsueloSetupTest'
-$password = ConvertTo-SecureString (([guid]::NewGuid().ToString('N')) + 'aA9!') -AsPlainText -Force
-New-LocalUser -Name $username -Password $password | Out-Null
-try {
-  $credential = [Management.Automation.PSCredential]::new("$env:COMPUTERNAME\$username", $password)
-  # The scratch account only needs read access to this particular test script.
-  $probe = Join-Path $env:PUBLIC ('consuelo-setup-test-' + [guid]::NewGuid() + '.ps1')
-  Copy-Item -LiteralPath $PSCommandPath -Destination $probe
-  $child = Start-Process powershell.exe -Credential $credential -LoadUserProfile -WorkingDirectory $env:PUBLIC -Wait -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ""$probe"" -Origin $Origin -CheckHandoff"
-  if ($child.ExitCode -ne 0) { throw "Standard-user elevation handoff failed (exit $($child.ExitCode))." }
-  if (Get-Service ConsueloOS -ErrorAction SilentlyContinue) { throw 'Cancelled setup registered the service.' }
-  Write-Host 'Standard-user setup requested elevation and stopped cleanly on cancellation.'
-} finally {
-  if ($probe) { Remove-Item -LiteralPath $probe -ErrorAction SilentlyContinue }
-  Remove-LocalUser -Name $username
-}
-$profileRoot = Join-Path $env:RUNNER_TEMP 'Consuelo Customer Profile'
-$env:USERPROFILE = $profileRoot
-$env:HOME = $profileRoot
+$principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+    $principal.Identity.Name -ne "$env:COMPUTERNAME\Consuelo Setup Test" -or
+    $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable standard Windows user.' }
+$profileRoot = $env:USERPROFILE
 $installHome = Join-Path $profileRoot '.consuelo'
 $launcher = Join-Path $profileRoot 'Consuelo Setup.cmd'
-New-Item -ItemType Directory -Path $profileRoot | Out-Null
+if (Test-Path $installHome) { throw 'Expected a clean Windows profile.' }
 # Use the same download and file association as Explorer. Avoid a CI-provided
 # Bun masking the first-install dependency path.
 $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'bun.exe')) }) -join ';'
@@ -76,14 +39,20 @@ foreach ($attempt in 1..2) {
     if (Test-Path $logDir) { Get-ChildItem $logDir -Filter 'windows-service*.log' | ForEach-Object { Get-Content $_.FullName -Tail 15 } }
     throw "Windows setup failed on local activation attempt $attempt."
   }
-  $service = Get-Service ConsueloOS
+  if (Get-Service ConsueloOS -ErrorAction SilentlyContinue) { throw 'Setup installed a machine service.' }
+  $hostProcess = Get-Process -Name 'Consuelo.Windows.Service' -ErrorAction Stop | Select-Object -First 1
+  $owner = Invoke-CimMethod -InputObject (Get-CimInstance Win32_Process -Filter "ProcessId=$($hostProcess.Id)") -MethodName GetOwnerSid
+  if ($owner.Sid -ne $principal.Identity.User.Value) { throw 'Agent owner differs from signed-in user.' }
   $health = Invoke-RestMethod 'http://127.0.0.1:46321/health' -TimeoutSec 5
-  if ($service.Status -ne 'Running' -or $health.name -ne 'consuelo-os') {
-    throw 'The released Windows service did not become healthy.'
+  if ($health.name -ne 'consuelo-os') {
+    throw 'The released Windows agent did not become healthy.'
   }
   $runtime = Join-Path $installHome 'runtime\current'
   $installed = Get-Content -Raw -LiteralPath (Join-Path $runtime 'runtime-bundle.manifest.json') | ConvertFrom-Json
   if ($installed.version -ne $expected) { throw "Unexpected active runtime $($installed.version)." }
   if ((Get-Content -LiteralPath $config -Raw).Trim() -ne 'version: 1') { throw 'Retry replaced user configuration.' }
-  Write-Host "Windows setup attempt $attempt passed service health on $expected."
+  Write-Host "Windows setup attempt $attempt passed user agent health on $expected."
 }
+
+$stop = Start-Process (Join-Path $installHome 'bin\Consuelo.Windows.Service.exe') -ArgumentList ('--stop --config "' + (Join-Path $installHome 'node\service\windows-service.json') + '"') -PassThru -Wait
+if ($stop.ExitCode -ne 0) { throw 'Failed to stop the user agent.' }

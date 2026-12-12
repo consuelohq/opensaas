@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version Latest
 
 function Assert-SupportedWindowsHost {
@@ -28,8 +29,8 @@ function Assert-SupportedWindowsHost {
   $principal = [Security.Principal.WindowsPrincipal]::new(
     [Security.Principal.WindowsIdentity]::GetCurrent()
   )
-  if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'Service registration requires an elevated PowerShell window. Choose Run as administrator and retry.'
+  if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Close this administrator window. Open Consuelo Setup normally from Downloads in the account that will use Consuelo.'
   }
 }
 
@@ -156,12 +157,121 @@ function Install-VerifiedWindowsConnectorDependencies {
     }
     $verifiedFiles += @{ Source = $source; Destination = $destination; Sha256 = $dependency.ExeSha256 }
   }
-  if ($verifiedFiles.Count -eq 0) { return }
-  $service = Get-Service -Name ConsueloOS -ErrorAction SilentlyContinue
-  if ($service -and $service.Status -ne 'Stopped') {
-    Stop-Service -InputObject $service -ErrorAction Stop
-    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+  return $verifiedFiles
+}
+
+function Assert-ConsueloStartupPath {
+  param([string]$ResolvedHome)
+  $exe = Join-Path $ResolvedHome 'bin\Consuelo.Windows.Service.exe'
+  $cfg = Join-Path $ResolvedHome 'node\service\windows-service.json'
+  if ($exe -match '\s') { $exe = '"' + $exe + '"' }
+  if ($cfg -match '\s') { $cfg = '"' + $cfg + '"' }
+  $command = "$exe --user-agent --config $cfg"
+  if ($command.Length -gt 260) { throw 'The Windows startup path is too long. Choose a shorter installation folder.' }
+  $startup = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name ConsueloOS -ErrorAction SilentlyContinue
+  if ($startup -and $startup.ConsueloOS -ne $command) { throw 'Another installation already owns the Consuelo startup entry.' }
+}
+
+function Remove-ConsueloLegacyService {
+  param([string]$ResolvedHome)
+  $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\ConsueloOS'
+  if (-not (Test-Path -LiteralPath $serviceKey)) { return }
+  $registered = Get-ItemProperty -LiteralPath $serviceKey
+  $exe = Join-Path $ResolvedHome 'bin\Consuelo.Windows.Service.exe'
+  $cfg = Join-Path $ResolvedHome 'node\service\windows-service.json'
+  if ($registered.ObjectName -ne 'NT SERVICE\ConsueloOS' -or
+      $registered.ImagePath -ne ('"' + $exe + '" --config "' + $cfg + '"')) {
+    throw 'The old Windows service belongs to a different installation. Sign in to its original Windows account and open Consuelo Setup there.'
   }
+
+  # Only the fixed SCM delete operation can be elevated. Never run a downloaded
+  # script, the installer, Bun, or anything from the profile with the admin token.
+  $sc = Join-Path ([Environment]::SystemDirectory) 'sc.exe'
+  $sidOutput = (& $sc showsid ConsueloOS | Out-String)
+  if ($sidOutput -notmatch 'S-1-5-80(?:-\d+){5}') { throw 'Could not resolve the old Windows service SID.' }
+  $serviceSid = $Matches[0]
+  $old = Get-Service -Name ConsueloOS
+  $wasRunning = $old.Status -ne 'Stopped'
+  if ($wasRunning) {
+    Stop-Service -InputObject $old -ErrorAction Stop
+    $old.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+  }
+  $old.Dispose()
+  try {
+    Write-Host 'Windows will ask once to remove the old Consuelo background service. Your workspace and sign-in will be kept.'
+    $child = Start-Process -FilePath $sc -ArgumentList 'delete ConsueloOS' -Verb RunAs -Wait -PassThru -ErrorAction Stop
+    if ($child.ExitCode -ne 0) { throw "Service retirement failed (exit $($child.ExitCode))." }
+  } catch {
+    if ($wasRunning) {
+      try {
+        Start-Service -Name ConsueloOS -ErrorAction Stop
+        (Get-Service -Name ConsueloOS).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+      } catch {
+        throw 'Windows could not restart the previous service. Reopen Consuelo Setup to finish the upgrade.'
+      }
+    }
+    throw 'The old service could not be removed. Open Consuelo Setup again and approve the one-time Windows prompt.'
+  }
+  Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome -ServiceSid $serviceSid
+}
+
+function Revoke-ConsueloServiceAccess {
+  param([string]$Directory, [Security.Principal.SecurityIdentifier]$Sid)
+  # After SCM deletion this SID may not resolve to a name. Work directly
+  # with security identifiers and preserve unrelated, inherited and deny ACEs.
+  $acl = Get-Acl -LiteralPath $Directory
+  $changed = $false
+  foreach ($rule in $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+    if ($rule.IdentityReference.Value -eq $Sid.Value -and
+        $rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow) {
+      $acl.RemoveAccessRuleSpecific($rule)
+      $changed = $true
+    }
+  }
+  if ($changed) {
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+      [IO.Directory]::SetAccessControl($Directory, $acl)
+    } else {
+      [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]::new($Directory), $acl)
+    }
+  }
+}
+
+function Remove-ConsueloLegacyGrants {
+  param([string]$ResolvedHome, [string]$ServiceSid)
+  # Private state must lose the old modify grant. Its parent may be shared,
+  # managed by an administrator or even the root of a drive.
+  $sid = [Security.Principal.SecurityIdentifier]::new($ServiceSid)
+  Revoke-ConsueloServiceAccess -Directory $ResolvedHome -Sid $sid
+  $parent = Split-Path -Parent $ResolvedHome
+  $profileDirectory = [Environment]::GetFolderPath('UserProfile')
+  if ($parent -eq $profileDirectory -and $parent -ne [IO.Path]::GetPathRoot($ResolvedHome)) {
+    try {
+      Revoke-ConsueloServiceAccess -Directory $parent -Sid $sid
+    } catch {
+      Write-Warning 'Windows kept the retired service traversal entry on the profile. Setup will continue.'
+    }
+  }
+}
+
+function Stop-ConsueloUserAgent {
+  param([string]$ResolvedHome)
+  $exe = Join-Path $ResolvedHome 'bin\Consuelo.Windows.Service.exe'
+  $cfg = Join-Path $ResolvedHome 'node\service\windows-service.json'
+  if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $cfg)) {
+    $config = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json
+    if ($config.PSObject.Properties['userSid']) {
+      if ($config.userSid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) {
+        throw 'Open Consuelo Setup in the Windows account that owns this installation.'
+      }
+      $child = Start-Process -FilePath $exe -ArgumentList ('--stop --config "' + $cfg + '"') -PassThru -Wait
+      if ($child.ExitCode -ne 0) { throw 'Could not stop the current Windows user agent.' }
+    }
+  }
+}
+
+function Install-ConsueloVerifiedFiles {
+  param([array]$verifiedFiles)
   foreach ($file in $verifiedFiles) {
     Copy-Item -LiteralPath $file.Source -Destination $file.Destination -Force
     if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -ne $file.Sha256) {
@@ -185,7 +295,8 @@ function Invoke-ConsueloWindowsBootstrap {
   }
 
   $resolvedHome = [IO.Path]::GetFullPath($ConsueloHome)
-  $staging = Join-Path ([IO.Path]::GetTempPath()) "consuelo-windows-$PID"
+  Assert-ConsueloStartupPath -ResolvedHome $resolvedHome
+  $staging = Join-Path ([IO.Path]::GetTempPath()) ('consuelo-windows-' + [guid]::NewGuid())
   $archive = Join-Path $staging 'consuelo-os.tar.gz'
   $extracted = Join-Path $staging 'extracted'
   New-Item -ItemType Directory -Path $staging, $extracted -Force | Out-Null
@@ -223,7 +334,15 @@ function Invoke-ConsueloWindowsBootstrap {
 
     $binDirectory = Join-Path $resolvedHome 'bin'
     New-Item -ItemType Directory -Path $binDirectory -Force | Out-Null
-    Install-VerifiedWindowsConnectorDependencies -ResolvedHome $resolvedHome -Staging $staging
+    # A rolling publication can briefly pair a new bootstrap with the old signed archive.
+    if (-not (Select-String -LiteralPath (Join-Path $packageRoot 'scripts\lib\windows-platform.ts') -SimpleMatch '--register' -Quiet)) {
+      throw 'The Windows user-session release is still being published. Open Consuelo Setup again shortly.'
+    }
+    $dependencies = @(Install-VerifiedWindowsConnectorDependencies -ResolvedHome $resolvedHome -Staging $staging)
+    Set-ConsueloReleaseTrust -ResolvedHome $resolvedHome
+    Stop-ConsueloUserAgent -ResolvedHome $resolvedHome
+    Remove-ConsueloLegacyService -ResolvedHome $resolvedHome
+    Install-ConsueloVerifiedFiles -verifiedFiles $dependencies
     $serviceBunExecutable = Join-Path $binDirectory 'bun.exe'
     $serviceHost = Join-Path $binDirectory 'Consuelo.Windows.Service.exe'
     foreach ($file in @(
@@ -234,11 +353,6 @@ function Invoke-ConsueloWindowsBootstrap {
       if ((Test-Path -LiteralPath $file.Destination) -and
           (Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -eq $sourceHash) {
         continue
-      }
-      $service = Get-Service -Name ConsueloOS -ErrorAction SilentlyContinue
-      if ($service -and $service.Status -ne 'Stopped') {
-        Stop-Service -InputObject $service -ErrorAction Stop
-        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
       }
       Copy-Item -LiteralPath $file.Source -Destination $file.Destination -Force
       if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -ne $sourceHash) {
@@ -254,13 +368,12 @@ function Invoke-ConsueloWindowsBootstrap {
       --defer-start `
       --json
     if ($LASTEXITCODE -ne 0) {
-      throw 'Consuelo Windows service registration failed.'
+      throw 'Consuelo could not enable startup for your Windows account.'
     }
 
-    Set-ConsueloReleaseTrust -ResolvedHome $resolvedHome
     & $serviceBunExecutable (Join-Path $packageRoot 'scripts\lifecycle.ts') install --home $resolvedHome
     if ($LASTEXITCODE -ne 0) {
-      throw 'Consuelo lifecycle installation failed. The registered service remains stopped for diagnosis or retry.'
+      throw 'Consuelo lifecycle installation failed. Open Consuelo Setup again to retry.'
     }
   }
   catch [System.Management.Automation.PSSecurityException] {

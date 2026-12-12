@@ -131,7 +131,7 @@ describe('Windows platform preflight and paths', () => {
   });
 });
 
-describe('Windows Service Control Manager adapter', () => {
+describe('Windows signed-in user adapter', () => {
   const host = {
     architecture: 'x64' as const,
     build: 26100,
@@ -154,7 +154,6 @@ describe('Windows Service Control Manager adapter', () => {
       fileSystem,
       home,
       host: { ...host, architecture: 'arm64' },
-      isElevated: true,
       run: async (command, args) => {
         calls.push({ command, args });
         return { exitCode: 0, stdout: '', stderr: '' };
@@ -168,427 +167,82 @@ describe('Windows Service Control Manager adapter', () => {
     expect(fileSystem.files.size).toBe(0);
   });
 
-  it('persists an absolute Bun path, registers an automatic restricted service, and applies user-only ACLs', async () => {
-    const calls: Array<{ command: string; args: string[] }> = [];
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const run = async (
-      command: string,
-      args: string[],
-    ): Promise<WindowsProcessResult> => {
-      calls.push({ command, args });
-      if (command === 'sc.exe' && args[0] === 'query') {
-        return {
-          exitCode: 0,
-          stdout: 'STATE              : 4  RUNNING',
-          stderr: '',
-        };
-      }
-      if (command === 'sc.exe' && args[0] === 'showsid') {
-        return {
-          exitCode: 0,
-          stdout:
-            'SERVICE SID IS: S-1-5-80-100-200-300-400-500',
-          stderr: '',
-        };
-      }
-      return { exitCode: 0, stdout: '', stderr: '' };
-    };
+  function fixture() {
+    const fileSystem = createMemoryFileSystem([bunExecutable, serviceHostExecutable]);
+    const calls: string[] = [];
+    let state = 4;
     const controller = createWindowsServiceController({
-      bunExecutable,
+      host, home, bunExecutable, serviceHostExecutable, fileSystem,
       currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      run,
-      serviceHostExecutable,
+      run: async (command, args) => {
+        calls.push([command, ...args].join(' '));
+        if (command === 'icacls.exe') return { exitCode: 0, stdout: '', stderr: '' };
+        if (command !== serviceHostExecutable) throw new Error('unexpected machine command');
+        if (args[0] === '--register' || args[0] === '--stop') state = 3;
+        if (args[0] === '--start') state = 0;
+        if (args[0] === '--unregister') state = 4;
+        return { exitCode: args[0] === '--status' ? state : 0, stdout: '', stderr: '' };
+      },
     });
+    return { controller, calls, fileSystem };
+  }
 
-    await controller.install();
-
-    const config = JSON.parse(
-      fileSystem.files.get(`${home}\\node\\service\\windows-service.json`) ??
-        '{}',
-    ) as Record<string, unknown>;
+  it('binds to the real user and protects only the private installation', async () => {
+    const { controller, calls, fileSystem } = fixture();
+    await controller.install({ start: false });
+    const config = JSON.parse([...fileSystem.files.values()][0]!);
     expect(config).toMatchObject({
-      schemaVersion: 1,
-      bunExecutable,
-      consueloHome: home,
-      runtimeCurrent: `${home}\\runtime\\current`,
+      userSid: 'S-1-5-21-1000', bunExecutable, consueloHome: home,
       entrypoint: 'scripts/server/supervisor.ts',
     });
-    expect(JSON.stringify(config)).not.toMatch(
-      /token|secret|password|credential/i,
-    );
-
-    const rendered = calls
-      .map(({ command, args }) => `${command} ${args.join(' ')}`)
-      .join('\n');
-    expect(rendered).toContain('sc.exe create ConsueloOS');
-    expect(rendered).toContain('start= auto');
-    expect(rendered).toContain('obj= NT SERVICE\\ConsueloOS');
-    expect(rendered).not.toContain('NT AUTHORITY\\LocalService');
-    expect(rendered).toContain('sc.exe sidtype ConsueloOS restricted');
-    expect(rendered).toContain('sc.exe failure ConsueloOS');
-    expect(rendered).toContain('sc.exe showsid ConsueloOS');
-    expect(rendered).toContain('sc.exe sdset ConsueloOS');
-    expect(rendered).toContain(
-      '(A;;CCLCSWRPWPDTLOCRRC;;;S-1-5-80-100-200-300-400-500)',
-    );
-    expect(rendered).toContain('icacls.exe');
-    expect(rendered).toContain('*S-1-5-21-1000:(OI)(CI)F');
-    expect(rendered).toContain('*S-1-5-18:(OI)(CI)F');
-    expect(rendered).toContain('NT SERVICE\\ConsueloOS:(OI)(CI)M');
-    const homeAcl = rendered.indexOf(
-      `icacls.exe ${home} /inheritance:r /grant:r *S-1-5-21-1000:(OI)(CI)F *S-1-5-18:(OI)(CI)F NT SERVICE\\ConsueloOS:(OI)(CI)M`,
-    );
-    const descendantInheritance = rendered.indexOf(
-      `icacls.exe ${home}\\* /inheritance:e /t /c`,
-    );
-    expect(homeAcl).toBeGreaterThan(-1);
-    expect(descendantInheritance).toBeGreaterThan(homeAcl);
-    expect(rendered).not.toContain(
-      `icacls.exe ${home} /inheritance:r /grant:r *S-1-5-21-1000:(OI)(CI)F *S-1-5-18:(OI)(CI)F NT SERVICE\\ConsueloOS:(OI)(CI)M /t`,
-    );
-    const traversalAcl = rendered.indexOf(
-      'icacls.exe D:\\Profiles\\Ko User /grant:r NT SERVICE\\ConsueloOS:(X) /c',
-    );
-    const parentTraversalAcl = rendered.indexOf(
-      'icacls.exe D:\\Profiles /grant:r NT SERVICE\\ConsueloOS:(X) /c',
-    );
-    const serviceStart = rendered.indexOf('sc.exe start ConsueloOS');
-    expect(traversalAcl).toBeGreaterThan(-1);
-    expect(parentTraversalAcl).toBeGreaterThan(-1);
-    expect(traversalAcl).toBeLessThan(serviceStart);
-    expect(parentTraversalAcl).toBeLessThan(serviceStart);
-    expect(rendered).not.toContain(
-      'icacls.exe D:\\ /grant:r NT SERVICE\\ConsueloOS:(X)',
-    );
-    expect(rendered).not.toMatch(/token|secret|password|credential/i);
+    expect(calls.join('\n')).toContain('--register');
+    expect(calls.join('\n')).not.toMatch(/--start|NT SERVICE|sc\.exe|\/t\b/i);
+    expect(calls.filter(x => x.startsWith('icacls'))).toEqual([
+      'icacls.exe ' + home + ' /inheritance:r /grant:r *S-1-5-21-1000:(OI)(CI)F *S-1-5-18:(OI)(CI)F',
+    ]);
   });
 
-  it('requires elevation only for registration/removal and reports actionable guidance', async () => {
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable,
-      currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: false,
-      run: async () => ({ exitCode: 0, stdout: '', stderr: '' }),
-      serviceHostExecutable,
-    });
-
-    await expect(controller.install()).rejects.toThrow(
-      /Run PowerShell as Administrator/i,
-    );
-    await expect(controller.preflight()).resolves.toBeUndefined();
-  });
-
-  it('resolves and validates the interactive Windows SID only when installation needs it', async () => {
-    const calls: Array<{ command: string; args: string[] }> = [];
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable,
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      run: async (command, args) => {
-        calls.push({ command, args });
-        if (
-          command === 'powershell.exe' &&
-          args.at(-1)?.includes('WindowsIdentity')
-        ) {
-          return {
-            exitCode: 0,
-            stdout: 'S-1-5-21-4242\n',
-            stderr: '',
-          };
-        }
-        if (command === 'sc.exe' && args[0] === 'showsid') {
-          return {
-            exitCode: 0,
-            stdout: 'SERVICE SID IS: S-1-5-80-100-200-300-400-500',
-            stderr: '',
-          };
-        }
-        return { exitCode: 0, stdout: '', stderr: '' };
-      },
-      serviceHostExecutable,
-    });
-
-    await controller.install({ start: false });
-
-    const rendered = calls
-      .map(({ command, args }) => `${command} ${args.join(' ')}`)
-      .join('\n');
-    expect(rendered).toContain(
-      '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
-    );
-    expect(rendered).toContain('S-1-5-21-4242');
-    expect(rendered).not.toContain('S-1-0-0');
-    expect(rendered).not.toContain('undefined');
-  });
-
-  it('collects bounded SCM, ACL, and event diagnostics when service startup fails', async () => {
-    const calls: Array<{ command: string; args: string[] }> = [];
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable,
-      currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      run: async (command, args) => {
-        calls.push({ command, args });
-        if (command === 'sc.exe' && args[0] === 'start') {
-          return {
-            exitCode: 5,
-            stdout: '',
-            stderr: '[SC] StartService FAILED 5: Access is denied.',
-          };
-        }
-        if (command === 'sc.exe' && args[0] === 'qc') {
-          return {
-            exitCode: 0,
-            stdout: 'SERVICE_START_NAME : NT SERVICE\\ConsueloOS',
-            stderr: '',
-          };
-        }
-        if (command === 'sc.exe' && args[0] === 'showsid') {
-          return {
-            exitCode: 0,
-            stdout: 'SERVICE SID IS: S-1-5-80-100-200-300-400-500',
-            stderr: '',
-          };
-        }
-        if (command === 'powershell.exe') {
-          return {
-            exitCode: 0,
-            stdout: '[{"Id":7000,"Message":"Access denied"}]',
-            stderr: '',
-          };
-        }
-        return { exitCode: 0, stdout: 'diagnostic-ok', stderr: '' };
-      },
-      serviceHostExecutable,
-    });
-
-    await expect(controller.install()).rejects.toThrow(
-      /Windows service startup diagnostics/i,
-    );
-    const rendered = calls
-      .map(({ command, args }) => `${command} ${args.join(' ')}`)
-      .join('\n');
-    expect(rendered).toContain('sc.exe qc ConsueloOS');
-    expect(rendered).toContain('sc.exe sdshow ConsueloOS');
-    expect(rendered).toContain('sc.exe qsidtype ConsueloOS');
-    expect(rendered).toContain(`icacls.exe ${serviceHostExecutable}`);
-    expect(rendered).toContain(`icacls.exe ${bunExecutable}`);
-    expect(rendered).toContain(
-      `icacls.exe ${home}\\node\\service\\windows-service.json`,
-    );
-    expect(rendered).toContain(`icacls.exe ${home}\\runtime\\current`);
-    expect(rendered).toContain(
-      'powershell.exe -NoProfile -NonInteractive -Command',
-    );
-    expect(rendered).toContain('Get-WinEvent');
-    expect(rendered).toContain('Service Control Manager');
-  });
-
-  it('rejects a service Bun executable outside the protected Consuelo home', async () => {
-    const externalBun = 'D:\\Profiles\\Ko User\\.bun\\bin\\bun.exe';
-    const calls: Array<{ command: string; args: string[] }> = [];
-    const fileSystem = createMemoryFileSystem([
-      externalBun,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable: externalBun,
-      currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      run: async (command, args) => {
-        calls.push({ command, args });
-        return { exitCode: 0, stdout: '', stderr: '' };
-      },
-      serviceHostExecutable,
-    });
-
-    await expect(controller.install()).rejects.toThrow(
-      /Bun executable must be inside the protected Consuelo home/i,
-    );
-    expect(calls).toEqual([]);
-  });
-
-  it('supports bounded restart, status, diagnostics, dry-run uninstall, and idempotent removal', async () => {
-    const calls: Array<{ command: string; args: string[] }> = [];
-    let stopPollsRemaining = 0;
-    let serviceState: 'running' | 'stopped' = 'running';
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable,
-      currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      pollIntervalMs: 0,
-      run: async (command, args) => {
-        calls.push({ command, args });
-        if (command === 'sc.exe' && args[0] === 'stop') {
-          stopPollsRemaining = 2;
-          return { exitCode: 0, stdout: '', stderr: '' };
-        }
-        if (command === 'sc.exe' && args[0] === 'start') {
-          serviceState = 'running';
-          return { exitCode: 0, stdout: '', stderr: '' };
-        }
-        if (command === 'sc.exe' && args[0] === 'query') {
-          if (stopPollsRemaining > 1) {
-            stopPollsRemaining -= 1;
-            return {
-              exitCode: 0,
-              stdout: 'STATE              : 3  STOP_PENDING',
-              stderr: '',
-            };
-          }
-          if (stopPollsRemaining === 1) {
-            stopPollsRemaining = 0;
-            serviceState = 'stopped';
-            return {
-              exitCode: 0,
-              stdout: 'STATE              : 1  STOPPED',
-              stderr: '',
-            };
-          }
-          return {
-            exitCode: 0,
-            stdout:
-              serviceState === 'running'
-                ? 'STATE              : 4  RUNNING'
-                : 'STATE              : 1  STOPPED',
-            stderr: '',
-          };
-        }
-        if (command === 'sc.exe' && args[0] === 'delete') {
-          return {
-            exitCode: 1060,
-            stdout: '',
-            stderr: 'service does not exist',
-          };
-        }
-        return { exitCode: 0, stdout: '', stderr: '' };
-      },
-      serviceHostExecutable,
-    });
-
+  it('supports restart, diagnostics and idempotent user-only uninstall', async () => {
+    const { controller, fileSystem, calls } = fixture();
+    await controller.install();
+    expect((await controller.status()).state).toBe('running');
+    const beforeRestart = calls.length;
     await controller.restart({ waitForCompletion: true });
-    await expect(controller.status()).resolves.toMatchObject({
-      state: 'running',
-    });
-    await expect(controller.diagnostics()).resolves.toMatchObject({
-      bunExecutable,
-      serviceHostExecutable,
-      serviceName: 'ConsueloOS',
-    });
-    const beforeDryRun = calls.length;
-    await controller.uninstall({ dryRun: true, home });
-    expect(calls).toHaveLength(beforeDryRun);
-    expect(fileSystem.removed).toEqual([]);
-    await expect(controller.uninstall({ home })).resolves.toBeUndefined();
-    const uninstallRendered = calls
-      .map(({ command, args }) => `${command} ${args.join(' ')}`)
-      .join('\n');
-    const homeAclCleanup = uninstallRendered.indexOf(
-      `icacls.exe ${home} /remove:g NT SERVICE\\ConsueloOS /t /c`,
-    );
-    const traversalAclCleanup = uninstallRendered.indexOf(
-      'icacls.exe D:\\Profiles\\Ko User /remove:g NT SERVICE\\ConsueloOS /c',
-    );
-    const serviceDelete = uninstallRendered.indexOf('sc.exe delete ConsueloOS');
-    expect(homeAclCleanup).toBeGreaterThan(-1);
-    expect(traversalAclCleanup).toBeGreaterThan(-1);
-    expect(homeAclCleanup).toBeLessThan(serviceDelete);
-    expect(traversalAclCleanup).toBeLessThan(serviceDelete);
-    expect(fileSystem.removed).toEqual([
-      `${home}\\node\\service\\windows-service.json`,
-      serviceHostExecutable,
-      bunExecutable,
-    ]);
+    expect(calls.slice(beforeRestart).map(call => call.split(' --')[1]?.split(' ')[0])).toEqual(['status', 'stop', 'start']);
+    expect((await controller.diagnostics()).state).toBe('running');
+    const before = calls.length;
+    await controller.uninstall({ dryRun: true });
+    expect(calls).toHaveLength(before);
+    await controller.uninstall();
+    expect(calls.slice(before).join('\n')).toMatch(/--stop[\s\S]*--unregister/);
+    expect(fileSystem.removed).toContain(serviceHostExecutable);
+    expect(fileSystem.removed).not.toContain(home);
+    await controller.uninstall();
+    expect((await controller.status()).state).toBe('absent');
   });
 
-  it('waits for a requested service stop before ACL and binary cleanup', async () => {
-    const calls: Array<{ command: string; args: string[] }> = [];
-    let queryCount = 0;
-    const fileSystem = createMemoryFileSystem([
-      bunExecutable,
-      serviceHostExecutable,
-    ]);
-    const controller = createWindowsServiceController({
-      bunExecutable,
-      currentUserSid: 'S-1-5-21-1000',
-      fileSystem,
-      home,
-      host,
-      isElevated: true,
-      pollIntervalMs: 0,
-      run: async (command, args) => {
-        calls.push({ command, args });
-        if (command === 'sc.exe' && args[0] === 'query') {
-          queryCount += 1;
-          return queryCount === 1
-            ? {
-                exitCode: 0,
-                stdout: 'STATE              : 3  STOP_PENDING',
-                stderr: '',
-              }
-            : {
-                exitCode: 0,
-                stdout: 'STATE              : 1  STOPPED',
-                stderr: '',
-              };
-        }
-        return { exitCode: 0, stdout: '', stderr: '' };
-      },
-      serviceHostExecutable,
-    });
+  it('uninstalls only the managed copy when launched by an external Bun', async () => {
+    const external = 'D:\\Programs\\bun.exe';
+    const fileSystem = createMemoryFileSystem([external, serviceHostExecutable, bunExecutable]);
+    const options = { home, host, fileSystem, bunExecutable: external, serviceHostExecutable,
+      run: async () => ({ exitCode: 0, stdout: '', stderr: '' }) };
+    await createWindowsServiceController(options).uninstall();
+    expect(fileSystem.removed).toContain(bunExecutable);
+    expect(fileSystem.removed).not.toContain(external);
+    fileSystem.writeFile(resolveWindowsPlatformPaths({ userProfile: 'D:\\Profiles\\Ko User', home }).serviceConfig, '{}');
+    await expect(createWindowsServiceController(options).uninstall()).rejects.toThrow(/missing/);
+  });
 
-    await controller.uninstall({ home });
-
-    const rendered = calls.map(
-      ({ command, args }) => `${command} ${args.join(' ')}`,
-    );
-    const stopIndex = rendered.indexOf('sc.exe stop ConsueloOS');
-    const firstQuery = rendered.indexOf('sc.exe query ConsueloOS');
-    const lastQuery = rendered.lastIndexOf('sc.exe query ConsueloOS');
-    const aclCleanup = rendered.findIndex((line) =>
-      line.startsWith(`icacls.exe ${home} /remove:g`),
-    );
-    expect(stopIndex).toBeGreaterThan(-1);
-    expect(firstQuery).toBeGreaterThan(stopIndex);
-    expect(lastQuery).toBeGreaterThan(firstQuery);
-    expect(aclCleanup).toBeGreaterThan(lastQuery);
+  it('fails closed on an unbound identity, an unmanaged binary or native refusal', async () => {
+    const fileSystem = createMemoryFileSystem([bunExecutable, serviceHostExecutable]);
+    const options = {
+      home, host, fileSystem, bunExecutable, serviceHostExecutable,
+      run: async (): Promise<WindowsProcessResult> => ({ exitCode: 1, stdout: '', stderr: 'denied' }),
+    };
+    await expect(createWindowsServiceController(options).install()).rejects.toThrow(/SID/i);
+    await expect(createWindowsServiceController({ ...options, bunExecutable: 'D:\\bun.exe' }).install()).rejects.toThrow(/inside/);
+    await expect(createWindowsServiceController(options).restart()).rejects.toThrow(/denied/);
+    expect(fileSystem.files.size).toBe(0);
   });
 });
 
@@ -607,13 +261,23 @@ describe('Windows native service and workflow source contracts', () => {
     expect(lifecycle).not.toContain("|| 'S-1-0-0'");
   });
 
-  it('ships a non-interactive SCM service host that owns the Bun process tree', () => {
+  it('ships a per-user native host that owns the Bun process tree', () => {
     const service = readFileSync(
       resolve(osRoot, 'native', 'windows-service', 'Program.cs'),
       'utf8',
     );
 
-    expect(service).toContain('ServiceBase');
+    expect(service).not.toContain('ServiceBase');
+    expect(service).toContain('Registry.CurrentUser');
+    expect(service).toMatch(/CreateProcessW\(executable,[\s\S]*?IntPtr.Zero, false, CREATE_NO_WINDOW/);
+    expect(service).toContain('CloseHandle(host.hProcess)');
+    expect(service).toContain('TerminateProcess(host.hProcess');
+    expect(service).toContain('ready.Set()');
+    expect(service).toContain('ready.Reset()');
+    expect(service).toContain('WindowsBuiltInRole.Administrator');
+    expect(service).toContain('WindowsIdentity.GetCurrent()');
+    expect(service).toContain('settings.UserSid');
+    expect(service).not.toContain('EnvironmentVariables["USERPROFILE"] =');
     expect(service).toContain('JOB_OBJECT_LIMIT_BREAKAWAY_OK');
     expect(service).toContain('CREATE_BREAKAWAY_FROM_JOB');
     expect(service).toContain('--launch-lifecycle');
@@ -622,10 +286,6 @@ describe('Windows native service and workflow source contracts', () => {
     expect(service).toContain('UseShellExecute = false');
     expect(service).toContain('CreateNoWindow = true');
     expect(service).toContain('CONSUELO_HOME');
-    expect(service).toContain(
-      'var homeParent = Directory.GetParent(settings.ConsueloHome);',
-    );
-    expect(service).toContain('if (homeParent == null)');
     expect(service).toContain('try { child.Kill(); }');
     expect(service).toContain('child.CancelOutputRead()');
     expect(service).toContain('child.CancelErrorRead()');
@@ -684,7 +344,7 @@ describe('Windows native service and workflow source contracts', () => {
     expect(workflow).toContain('Microsoft.Component.MSBuild');
     expect(workflow).toContain('Run native Windows platform acceptance');
     expect(workflow).toContain(
-      'scripts/testing/windows-platform-acceptance.ps1',
+      'scripts/testing/windows-standard-user.ps1 -Test Platform',
     );
     const nativeAcceptance = workflow.indexOf(
       'Run native Windows platform acceptance',
@@ -706,7 +366,7 @@ describe('Windows native service and workflow source contracts', () => {
     expect(workflow).toContain('packages/os/native/windows-service/obj');
   });
 
-  it('keeps Windows heartbeats inside the SCM-managed runtime', () => {
+  it('keeps Windows heartbeats inside the user-managed runtime', () => {
     const installState = readFileSync(
       resolve(osRoot, 'scripts', 'lib', 'install-state.ts'),
       'utf8',
