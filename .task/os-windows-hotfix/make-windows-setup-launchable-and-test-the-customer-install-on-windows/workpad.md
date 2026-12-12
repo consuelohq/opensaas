@@ -30,23 +30,18 @@ started: 2026-12-12
 - Green: repeat the source contract and full native acceptance on GitHub's Windows runner; do not claim desktop UAC approval or device login were tested.
 - Local green confirmed: trace trc_4242d5786763, 34/34 tests across windows-platform, windows-bootstrap-source and hosted-release-worker-contract. Structured diff reviewed. Native installer acceptance remains a release gate.
 - Full verify passed (trace trc_42d9e5156c8d): publish-valid stamp, all three selected suites including the complete OS package suite, review, and database guard. Strict review trc_b95f438fd530 reported zero blocking issues. Verification worker started 16:35:35 UTC; bounded 12-second wait trc_222b636c7290 ended 16:36:41 UTC and immediate verify confirmed success. Proceed to push and native CI.
+- Native CI on a3e58a1, job 150709727045, advanced past module loading and passed the standard-user elevation cancellation assertion. Clean-profile setup then failed because Install-BunRuntime returned the child installer's success-stream status text together with the executable path, making the call operator interpret the combined text as a command. Actual log at 16:39:49 UTC. Preserve the real acceptance gate.
+- Follow-up test-first contract: the Bun install function must return exactly one executable path; route child output to the host, not the function success stream, and preserve the exit code check. Add a local source regression and make the existing native ResolveBunOnly preflight assert a scalar path instead of masking the bug with Select-Object -Last 1. Run source test red, then green and native CI.
+- Red confirmed: trc_bcb806abd710, expected output-routing assertion failed before bootstrap change. Implemented host-only child output; retained the exit-code and installed-path checks.
+- Second local green: 35/35 focused tests (trc_caf1fd149b10), full verification and publish-valid stamp (trc_72c0600e9ae7). Codex review of a3e58a1 flagged a P1 in the original website change: Windows label and URL must be in typed data. Preserve the existing copy and rendered link, move the new fields into home-content/site-links and update the existing website structure test first. Red: website structure test must fail until typed bindings exist. Green: website tests and Astro build, then full verify.
+- Website red confirmed trc_7d4b24004b57 (missing typed site link). Applied typed bindings with no copy, design or behavior changes.
+- Website green confirmed trc_ecd82c34495a: 23/23 tests, Astro type check and production build completed (24 pages); pre-existing Browserslist age warning, not a build failure. Diff reviewed; no generated tracked files modified by the build.
+- Combined full verify passed (trc_ee5130880f65) with five selected suites, publish-valid stamp and zero database risks. Push the second follow-up and retain the native Windows acceptance gate before promotion.
 
 ## files changed
 
-- `.github/workflows/consuelo-os-distribution-environments.yaml`
-- `packages/consuelo-website/src/components/home/HomeHero.astro`
-- `packages/consuelo-website/tests/install-command-source.test.js`
-- `packages/consuelo-website/tests/website-structure.test.js`
-- `packages/documentation/src/content/docs/start/install-consuelo-os.mdx`
-- `packages/os/docs/windows-platform.md`
-- `packages/os/scripts/bootstrap.ps1`
-- `packages/os/scripts/install.ts`
-- `packages/os/tests/audit/fixtures/script-parity-classifications.json`
-- `packages/os/tests/hosted-release-worker-contract.test.ts`
-- `packages/os/tests/windows-bootstrap-source.test.ts`
-- `packages/workspace/scripts/os-release-install.ts`
-- `packages/os/scripts/testing/windows-installer-acceptance.ps1`
 - `packages/os/scripts/testing/windows-installer-fixture.ts`
+- `packages/os/tests/windows-bootstrap-source.test.ts`
 
 
 ## workspace-owned: files changed
@@ -64,6 +59,8 @@ started: 2026-12-12
 - 2026-12-12 16:27:25 `verify`: passed — OK
 - 2026-12-12 16:35:33 `review.run`: passed — OK
 - 2026-12-12 16:36:43 `verify`: passed — OK
+- 2026-12-12 16:41:00 `verify`: passed — OK
+- 2026-12-12 16:42:08 `verify`: passed — OK
 
 ## key decisions
 
@@ -101,6 +98,11 @@ bun run task:finish
 
 - `.github/workflows/consuelo-os-distribution-environments.yaml`
 - `packages/os/definitely-missing.json`
+- `packages/os/scripts/install.ts`
+- `packages/os/scripts/lib/install-diagnostics.ts`
+- `packages/os/scripts/lifecycle.ts`
 - `packages/workspace/scripts/os-release-install.ts`
+- `packages/workspace/senior-engineer.md`
+- `~/Consuelo/Skills/debugger/SKILL.md`
 
-- 2026-12-12 16:36:48 apply-patch: `.task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows/workpad.md`
+- 2026-12-12 16:42:13 apply-patch: `.task/os-windows-hotfix/make-windows-setup-launchable-and-test-the-customer-install-on-windows/workpad.md`

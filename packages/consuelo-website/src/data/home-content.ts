@@ -22,6 +22,8 @@ export type HomeHeroRotatingAssistantContent = {
   signInLabel: string;
   copyLabel: string;
   copyInstallAriaLabel: string;
+  windowsSetupLabel: string;
+  windowsSetupHref: string;
 };
 
 export type HomeTab = {
@@ -272,6 +274,8 @@ export const homeHeroRotatingAssistant: HomeHeroRotatingAssistantContent = {
   signInLabel: 'SIGN IN',
   copyLabel: 'COPY',
   copyInstallAriaLabel: 'Copy install command',
+  windowsSetupLabel: 'Download Windows setup',
+  windowsSetupHref: siteLinks.windowsSetup,
 };
 
 export const INSTALL_COMMAND = POSIX_INSTALL_COMMAND;

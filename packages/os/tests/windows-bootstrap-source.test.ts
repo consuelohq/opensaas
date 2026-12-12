@@ -85,6 +85,12 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).not.toMatch(/\bwsl\.exe\b/i);
   });
 
+  it('keeps the Bun install output out of the returned executable path', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).toContain('& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer | Out-Host');
+    expect(bootstrap).toContain('if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ownedBun))');
+  });
+
   it('installs bootstrap dependencies from the verified lockfile before running the lifecycle', () => {
     const bootstrap = source('scripts/bootstrap.ps1');
     const install = bootstrap.indexOf('install --frozen-lockfile --production');

@@ -51,7 +51,8 @@ function Install-BunRuntime {
   $installer = Join-Path ([IO.Path]::GetTempPath()) "consuelo-bun-$PID.ps1"
   try {
     Invoke-WebRequest -UseBasicParsing -Uri 'https://bun.sh/install.ps1' -OutFile $installer
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+    # Preserve the installer diagnostics without leaking output into the path returned by this function.
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ownedBun)) {
       throw 'The Bun-owned installer did not produce .bun\bin\bun.exe.'
     }

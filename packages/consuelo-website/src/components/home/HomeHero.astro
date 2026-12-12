@@ -50,7 +50,7 @@ const [primaryAssistant, secondaryAssistant] = heroCopy.assistants;
       </a>
     </div>
 
-    <a class="os-hero__command" data-windows-setup hidden href="https://install.consuelohq.com/os.cmd">Download Windows setup</a>
+    <a class="os-hero__command" data-windows-setup hidden href={heroCopy.windowsSetupHref}>{heroCopy.windowsSetupLabel}</a>
     <button class="os-hero__command" type="button" data-copy-install data-copy-default={heroCopy.copyLabel} aria-label={heroCopy.copyInstallAriaLabel}>
       <code data-install-command>{INSTALL_COMMAND}</code>
       <span data-copy-label>{heroCopy.copyLabel}</span>
