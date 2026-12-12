@@ -23,7 +23,9 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).toContain("Start-Process -FilePath $sc -ArgumentList 'delete ConsueloOS' -Verb RunAs");
     expect(bootstrap.indexOf('$registered.ImagePath -ne')).toBeLessThan(bootstrap.indexOf('Stop-Service'));
     expect(bootstrap).toContain("$registered.ObjectName -ne 'NT SERVICE\\ConsueloOS'");
-    expect(bootstrap).toContain('if ($wasRunning) { Start-Service');
+    expect(bootstrap).toContain('Start-Service -Name ConsueloOS -ErrorAction Stop');
+    expect(bootstrap.indexOf('Assert-ConsueloStartupPath -ResolvedHome')).toBeGreaterThan(0);
+    expect(bootstrap.indexOf('Assert-ConsueloStartupPath -ResolvedHome')).toBeLessThan(bootstrap.indexOf('Remove-ConsueloLegacyService -ResolvedHome'));
     expect(bootstrap).not.toContain('/grant');
     expect(bootstrap).not.toContain('Run as administrator');
   });

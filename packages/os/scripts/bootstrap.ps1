@@ -160,6 +160,18 @@ function Install-VerifiedWindowsConnectorDependencies {
   return $verifiedFiles
 }
 
+function Assert-ConsueloStartupPath {
+  param([string]$ResolvedHome)
+  $exe = Join-Path $ResolvedHome 'bin\Consuelo.Windows.Service.exe'
+  $cfg = Join-Path $ResolvedHome 'node\service\windows-service.json'
+  if ($exe -match '\s') { $exe = '"' + $exe + '"' }
+  if ($cfg -match '\s') { $cfg = '"' + $cfg + '"' }
+  $command = "$exe --user-agent --config $cfg"
+  if ($command.Length -gt 260) { throw 'The Windows startup path is too long. Choose a shorter installation folder.' }
+  $startup = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name ConsueloOS -ErrorAction SilentlyContinue
+  if ($startup -and $startup.ConsueloOS -ne $command) { throw 'Another installation already owns the Consuelo startup entry.' }
+}
+
 function Remove-ConsueloLegacyService {
   param([string]$ResolvedHome)
   $serviceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\ConsueloOS'
@@ -190,7 +202,14 @@ function Remove-ConsueloLegacyService {
     $child = Start-Process -FilePath $sc -ArgumentList 'delete ConsueloOS' -Verb RunAs -Wait -PassThru -ErrorAction Stop
     if ($child.ExitCode -ne 0) { throw "Service retirement failed (exit $($child.ExitCode))." }
   } catch {
-    if ($wasRunning) { Start-Service -Name ConsueloOS -ErrorAction SilentlyContinue }
+    if ($wasRunning) {
+      try {
+        Start-Service -Name ConsueloOS -ErrorAction Stop
+        (Get-Service -Name ConsueloOS).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+      } catch {
+        throw 'Windows could not restart the previous service. Reopen Consuelo Setup to finish the upgrade.'
+      }
+    }
     throw 'The old service could not be removed. Open Consuelo Setup again and approve the one-time Windows prompt.'
   }
   Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome -ServiceSid $serviceSid
@@ -276,6 +295,7 @@ function Invoke-ConsueloWindowsBootstrap {
   }
 
   $resolvedHome = [IO.Path]::GetFullPath($ConsueloHome)
+  Assert-ConsueloStartupPath -ResolvedHome $resolvedHome
   $staging = Join-Path ([IO.Path]::GetTempPath()) ('consuelo-windows-' + [guid]::NewGuid())
   $archive = Join-Path $staging 'consuelo-os.tar.gz'
   $extracted = Join-Path $staging 'extracted'

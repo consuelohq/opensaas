@@ -206,7 +206,9 @@ describe('Windows signed-in user adapter', () => {
     const { controller, fileSystem, calls } = fixture();
     await controller.install();
     expect((await controller.status()).state).toBe('running');
+    const beforeRestart = calls.length;
     await controller.restart({ waitForCompletion: true });
+    expect(calls.slice(beforeRestart).map(call => call.split(' --')[1]?.split(' ')[0])).toEqual(['status', 'stop', 'start']);
     expect((await controller.diagnostics()).state).toBe('running');
     const before = calls.length;
     await controller.uninstall({ dryRun: true });
@@ -217,6 +219,18 @@ describe('Windows signed-in user adapter', () => {
     expect(fileSystem.removed).not.toContain(home);
     await controller.uninstall();
     expect((await controller.status()).state).toBe('absent');
+  });
+
+  it('uninstalls only the managed copy when launched by an external Bun', async () => {
+    const external = 'D:\\Programs\\bun.exe';
+    const fileSystem = createMemoryFileSystem([external, serviceHostExecutable, bunExecutable]);
+    const options = { home, host, fileSystem, bunExecutable: external, serviceHostExecutable,
+      run: async () => ({ exitCode: 0, stdout: '', stderr: '' }) };
+    await createWindowsServiceController(options).uninstall();
+    expect(fileSystem.removed).toContain(bunExecutable);
+    expect(fileSystem.removed).not.toContain(external);
+    fileSystem.writeFile(resolveWindowsPlatformPaths({ userProfile: 'D:\\Profiles\\Ko User', home }).serviceConfig, '{}');
+    await expect(createWindowsServiceController(options).uninstall()).rejects.toThrow(/missing/);
   });
 
   it('fails closed on an unbound identity, an unmanaged binary or native refusal', async () => {
@@ -257,6 +271,9 @@ describe('Windows native service and workflow source contracts', () => {
     expect(service).toContain('Registry.CurrentUser');
     expect(service).toMatch(/CreateProcessW\(executable,[\s\S]*?IntPtr.Zero, false, CREATE_NO_WINDOW/);
     expect(service).toContain('CloseHandle(host.hProcess)');
+    expect(service).toContain('TerminateProcess(host.hProcess');
+    expect(service).toContain('ready.Set()');
+    expect(service).toContain('ready.Reset()');
     expect(service).toContain('WindowsBuiltInRole.Administrator');
     expect(service).toContain('WindowsIdentity.GetCurrent()');
     expect(service).toContain('settings.UserSid');

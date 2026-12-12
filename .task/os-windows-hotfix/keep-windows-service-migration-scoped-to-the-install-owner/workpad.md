@@ -68,3 +68,5 @@ bun run task:finish
 - All 31 focused Windows checks passed locally. Added real SID and ACL checks to the standard-account native smoke using only its disposable custom profile.
 
 - Windows job 150833519791 proved that icacls could not resolve an unregistered service SID in the legacy grant fixture. Both the fixture and cleanup now use typed Windows ACLs and numeric SIDs, requiring no account lookup. Cleanup matches only explicit allow entries.
+
+- Grouped review follow-ups before final promotion. Preflight the sign-in command and ownership before retirement, check restoration after a cancelled prompt, acknowledge host startup after Job Object attachment, cancel only the timed-out child, preserve native startup diagnostics and retries, and scope removal to the owned Bun. Updated Windows default session path tests. All 52 focused tests passed. Verify public installer Worker deployment before channel promotion.

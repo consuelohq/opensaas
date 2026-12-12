@@ -108,7 +108,7 @@ namespace Consuelo.Windows.Service
 
         // The user logon entry and lifecycle restarts use the same native host.
         // Keep bounded recovery and job cleanup without a machine service.
-        public int Run(EventWaitHandle stop)
+        public int Run(EventWaitHandle stop, EventWaitHandle ready)
         {
             for (var attempt = 0; attempt < 3; attempt++)
             {
@@ -116,13 +116,19 @@ namespace Consuelo.Windows.Service
                 try
                 {
                     StartRuntime();
+                    ready.Set();
                     while (!child.WaitForExit(250))
                     {
                         if (stop.WaitOne(0)) return 0;
                     }
                 }
+                catch (Exception error)
+                {
+                    Program.LogFailure(configPath, error);
+                }
                 finally
                 {
+                    ready.Reset();
                     StopRuntime();
                 }
                 if (DateTime.UtcNow - started > TimeSpan.FromMinutes(5)) attempt = 0;
@@ -164,14 +170,16 @@ namespace Consuelo.Windows.Service
             {
                 if (eventArgs.Data != null) WriteLine(true, eventArgs.Data);
             };
-            if (!child.Start())
+            try
+            {
+                if (!child.Start()) throw new InvalidOperationException("Bun runtime process did not start");
+            }
+            catch
             {
                 child.Dispose();
                 child = null;
-                throw new InvalidOperationException("Bun runtime process did not start");
+                throw;
             }
-            child.BeginOutputReadLine();
-            child.BeginErrorReadLine();
             try
             {
                 job = CreateKillOnCloseJob();
@@ -179,6 +187,8 @@ namespace Consuelo.Windows.Service
                 {
                     throw new InvalidOperationException("Bun runtime process could not join its Windows Job Object");
                 }
+                child.BeginOutputReadLine();
+                child.BeginErrorReadLine();
             }
             catch
             {
@@ -329,6 +339,18 @@ namespace Consuelo.Windows.Service
         private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string StartupValue = "ConsueloOS";
 
+        internal static void LogFailure(string configPath, Exception error)
+        {
+            try
+            {
+                var directory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configPath), "..", "logs"));
+                Directory.CreateDirectory(directory);
+                File.AppendAllText(Path.Combine(directory, "windows-host.err.log"),
+                    DateTimeOffset.UtcNow.ToString("O") + " " + error.GetType().Name + ": " + error.Message + Environment.NewLine);
+            }
+            catch (Exception) { Console.Error.WriteLine(error.Message); }
+        }
+
         private static int Main(string[] args)
         {
             try
@@ -348,7 +370,15 @@ namespace Consuelo.Windows.Service
                         LaunchLifecycleWorker(configPath, ArgumentsAfter(args, "--launch-lifecycle"));
                         return 0;
                     }
-                    return Control(args, configPath, identity.User.Value);
+                    try
+                    {
+                        return Control(args, configPath, identity.User.Value);
+                    }
+                    catch (Exception error)
+                    {
+                        if (HasArgument(args, "--user-agent")) LogFailure(configPath, error);
+                        throw;
+                    }
                 }
             }
             catch (Exception error)
@@ -366,6 +396,7 @@ namespace Consuelo.Windows.Service
             // Local events never cross a Windows sign-in session. Only one Consuelo
             // agent can own the loopback endpoint for this user at once.
             var name = @"Local\ConsueloOS-" + sid;
+            var readyName = name + "-ready";
             using (var key = Registry.CurrentUser.CreateSubKey(StartupKey))
             {
                 var registered = key.GetValue(StartupValue) as string;
@@ -402,8 +433,8 @@ namespace Consuelo.Windows.Service
                 if (HasArgument(args, "--status"))
                 {
                     EventWaitHandle signal;
-                    if (!EventWaitHandle.TryOpenExisting(name, out signal)) return 3;
-                    using (signal) return signal.WaitOne(0) ? 3 : 0;
+                    if (!EventWaitHandle.TryOpenExisting(readyName, out signal)) return 3;
+                    using (signal) return signal.WaitOne(0) ? 0 : 3;
                 }
                 if (HasArgument(args, "--start"))
                 {
@@ -425,13 +456,18 @@ namespace Consuelo.Windows.Service
                         {
                             if (WaitForSingleObject(host.hProcess, 100) != 258) return 1; // WAIT_TIMEOUT
                             EventWaitHandle ready;
-                            if (EventWaitHandle.TryOpenExisting(name, out ready))
+                            if (EventWaitHandle.TryOpenExisting(readyName, out ready))
                             {
-                                ready.Dispose();
-                                return 0;
+                                using (ready) { if (ready.WaitOne(0)) return 0; }
                             }
                         }
-                        throw new TimeoutException("Windows agent did not start.");
+                        // Cancel only the process we created. Closing its job
+                        // also releases a partially started runtime tree.
+                        if (!TerminateProcess(host.hProcess, 1) && WaitForSingleObject(host.hProcess, 0) != 0)
+                            throw new InvalidOperationException("Failed to cancel Windows agent startup.");
+                        if (WaitForSingleObject(host.hProcess, 5000) != 0)
+                            throw new TimeoutException("Windows agent cancellation did not complete.");
+                        throw new TimeoutException("Windows agent did not start. Check node/logs/windows-host.err.log.");
                     }
                     finally
                     {
@@ -440,12 +476,14 @@ namespace Consuelo.Windows.Service
                 }
                 if (!HasArgument(args, "--user-agent")) return 1;
             }
-            RuntimeSettings.Load(configPath);
             bool created;
             using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, name, out created))
             {
                 if (!created) return 0;
-                return new UserAgent(configPath).Run(stop);
+                using (var ready = new EventWaitHandle(false, EventResetMode.ManualReset, readyName))
+                {
+                    return new UserAgent(configPath).Run(stop, ready);
+                }
             }
         }
 
@@ -671,6 +709,9 @@ namespace Consuelo.Windows.Service
             [In] ref STARTUPINFO startupInfo,
             out PROCESS_INFORMATION processInformation
         );
+
+        [DllImport("kernel32.dll")]
+        private static extern bool TerminateProcess(IntPtr handle, uint exitCode);
 
         [DllImport("kernel32.dll")]
         private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);

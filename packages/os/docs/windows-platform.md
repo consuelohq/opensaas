@@ -16,7 +16,7 @@ The native host retains bounded recovery restarts and a Windows Job Object to cl
 
 ## Upgrading the earlier Windows service
 
-Open the current setup download in the same Windows account. After verifying the release, setup checks the old service account and executable path. Windows asks once for permission to remove that machine registration. Only the fixed service deletion command runs as administrator. Cancelling restores the old service if it was running. Retry by opening Setup again. A different account's installation is left alone.
+Open the current setup download in the same Windows account. After verifying the release, setup checks the old service account and executable path. Windows asks once for permission to remove that machine registration. Only the fixed service deletion command runs as administrator. If you cancel, setup tries to restart the previous service and reports any restart failure. Retry by opening Setup again. A different account's installation is left alone.
 
 ## Shared lifecycle ownership
 
@@ -36,7 +36,7 @@ bun run windows-platform -- diagnostics --json
 bun run lifecycle -- status --json
 ```
 
-Agent stdout and stderr are written under `%USERPROFILE%\.consuelo\node\logs`. The platform diagnostics report the resolved Bun executable, service host, service configuration, active runtime junction, and log directory.
+Startup failures are recorded in windows-host.err.log. Agent stdout and stderr are written under `%USERPROFILE%\.consuelo\node\logs`. The platform diagnostics report the resolved Bun executable, service host, service configuration, active runtime junction, and log directory.
 
 ## Release and signing boundary
 
