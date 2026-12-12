@@ -223,10 +223,26 @@ describe('hosted OS installer release worker', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/x-powershell; charset=utf-8');
     const body = await response.text();
-    expect(body).toContain('Start-Process powershell.exe');
+    expect(body).toContain('Start-Process -FilePath $powershell');
     expect(body).toContain('-Verb RunAs');
-    expect(body).toContain('$consueloElevatedPath = [string][char]34 + $consueloElevatedScript + [char]34');
-    expect(body).toContain("Invoke-WebRequest -UseBasicParsing -Uri 'https://install.consuelohq.com/os.ps1'");
+    expect(body).not.toContain('$consueloElevatedScript');
+    expect(body).toContain('WindowsIdentity]::GetCurrent().User.Value');
+    expect(body).toContain('cancelled');
+    expect(body).toContain('https://install.consuelohq.com/os.ps1');
+    const launcherRequest = (method = 'GET') => generated.default.fetch(
+      new Request('https://install.consuelohq.com/os.cmd', { method }),
+      { CONSUELO_OS_RELEASES: { async get() { return { body: JSON.stringify(manifest) }; } } },
+    );
+    const launcher = await launcherRequest();
+    expect(launcher.status).toBe(200);
+    expect(launcher.headers.get('content-disposition')).toContain('ConsueloSetup.cmd');
+    const cmd = await launcher.text();
+    expect(cmd).toContain('WindowsPowerShell');
+    expect(cmd).toContain('https://install.consuelohq.com/os.ps1');
+    expect(cmd).toContain('exit /b');
+    expect(cmd).toContain('\r\n');
+    expect(await (await launcherRequest('HEAD')).text()).toBe('');
+    expect((await launcherRequest('POST')).status).toBe(405);
     expect(body).toContain(`/os/releases/${objectKey}`);
     expect(body).toContain(archiveDigest.slice('sha256:'.length));
 

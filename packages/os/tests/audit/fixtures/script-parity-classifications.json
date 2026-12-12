@@ -2073,6 +2073,14 @@
       "status": "os-only-needs-review",
       "reason": "scripts/testing/macos-alpha-package.sh exists only in the Consuelo OS script inventory; keep it under explicit parity review until standalone-only ownership is documented as intentional or reconciled."
     },
+    "scripts/testing/windows-installer-acceptance.ps1": {
+      "status": "os-only-intentional",
+      "reason": "Exercises the downloaded Consuelo Windows installer and runtime on a disposable Windows runner."
+    },
+    "scripts/testing/windows-installer-fixture.ts": {
+      "status": "os-only-intentional",
+      "reason": "Builds and signs the OS release candidate for the native Windows installer acceptance job."
+    },
     "scripts/testing/windows-platform-acceptance.ps1": {
       "status": "os-only-needs-review",
       "reason": "scripts/testing/windows-platform-acceptance.ps1 exists only in the Consuelo OS script inventory; keep it under explicit parity review until standalone-only ownership is documented as intentional or reconciled."

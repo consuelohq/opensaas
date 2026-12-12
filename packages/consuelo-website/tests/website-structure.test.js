@@ -227,6 +227,8 @@ describe('Consuelo website structure', () => {
     expect(INSTALL_COMMAND).toContain('https://install.consuelohq.com/os');
     expect(installCommandForPlatform('MacIntel')).toBe(INSTALL_COMMAND);
     expect(installCommandForPlatform('Win32')).toBe('irm https://install.consuelohq.com/os.ps1 | iex');
+    expect(hero).toContain('href="https://install.consuelohq.com/os.cmd"');
+    expect(hero).toContain('Download Windows setup');
     expect(hero).toContain('data-copy-install');
     expect(hero).toContain('if (!navigator.clipboard)');
     expect(hero).toContain('await navigator.clipboard.writeText(command)');

@@ -14,7 +14,9 @@ describe('homepage platform-aware installer source', () => {
 
     expect(content).toContain("import { POSIX_INSTALL_COMMAND } from '../lib/install-command'");
     expect(content).toContain('export const INSTALL_COMMAND = POSIX_INSTALL_COMMAND;');
-    expect(hero).toContain("import { installCommandForPlatform } from '../../lib/install-command'");
+    expect(hero).toContain('if (command === WINDOWS_INSTALL_COMMAND)');
+    expect(hero).toContain("document.querySelector('[data-windows-setup]')?.removeAttribute('hidden')");
+    expect(hero).toContain("document.querySelector('[data-copy-install]')?.setAttribute('hidden', '')");
     expect(hero).toContain('data-install-command');
     expect(hero).toContain('installCommandForPlatform(navigator.platform || navigator.userAgent)');
     expect(hero).toContain('await navigator.clipboard.writeText(command)');

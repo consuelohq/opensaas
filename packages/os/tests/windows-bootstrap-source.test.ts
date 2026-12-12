@@ -77,12 +77,19 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).toContain('https://bun.sh/install.ps1');
     expect(bootstrap).toContain('.bun\\bin\\bun.exe');
     expect(bootstrap).toContain("Join-Path $binDirectory 'bun.exe'");
-    expect(bootstrap).toContain('Copy-Item -LiteralPath $sourceBunExecutable');
-    expect(bootstrap).toContain('$sourceBunHash');
-    expect(bootstrap).toContain('$serviceBunHash');
+    expect(bootstrap).toContain('Copy-Item -LiteralPath $file.Source');
+    expect(bootstrap).toContain('$sourceHash');
+    expect(bootstrap).toContain('Get-FileHash -LiteralPath $file.Destination');
     expect(bootstrap).toContain('--bun $serviceBunExecutable');
     expect(bootstrap).toContain('BUN_BIN');
     expect(bootstrap).not.toMatch(/\bwsl\.exe\b/i);
+  });
+
+  it('installs bootstrap dependencies from the verified lockfile before running the lifecycle', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    const install = bootstrap.indexOf('install --frozen-lockfile --production');
+    expect(install).toBeGreaterThan(bootstrap.indexOf('checksum mismatch'));
+    expect(install).toBeLessThan(bootstrap.lastIndexOf("scripts\\lifecycle.ts"));
   });
 
   it('provides actionable execution-policy guidance without a dead browser helper', () => {
