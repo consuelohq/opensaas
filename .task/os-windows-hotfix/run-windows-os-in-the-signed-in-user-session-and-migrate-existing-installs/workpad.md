@@ -20,12 +20,7 @@ started: 2026-12-12
 
 ## files changed
 
-- `packages/os/native/windows-service/Program.cs`
-- `packages/os/scripts/bootstrap.ps1`
-- `packages/os/scripts/lib/code-call/service.ts`
-- `packages/os/scripts/testing/windows-platform-acceptance.ps1`
 - `packages/os/scripts/testing/windows-standard-user.ps1`
-- `packages/os/tests/windows-platform.test.ts`
 
 
 ## workspace-owned: files changed
@@ -80,3 +75,5 @@ bun run task:finish
 - The first candidate passed all 21 local suites and GitHub aggregate verification. The Windows job built the host but stalled in platform acceptance. Cancelled the superseded job, isolated process handles for the persistent Windows host, corrected PowerShell 5.1 quotes in the trust check, and added progress and per-phase deadlines.
 
 - Native job 150822042764 completed the full standard-account platform smoke in 43 seconds. The next step failed with EPERM before the fixture started, reading the runner-owned checkout. Use different disposable platform and installation accounts and stage release inputs into the second profile, without sharing the runner checkout or cache.
+
+- Native job 150824267004 proved signed get_steering, work-session startup and fs.read, then timed out after fs.write. The workpad logger checked POSIX slash instead of the actual drive root and could append outside a work session. Regression reproduced on a fixture with parent metadata. Skip repository logging for work sessions, terminate task metadata discovery at the platform root, and prove fs.apply_patch in the same Windows check.

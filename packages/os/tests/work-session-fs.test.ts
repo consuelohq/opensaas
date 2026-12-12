@@ -125,6 +125,9 @@ describe('work-session filesystem mutation authority', () => {
     const root = makeRoot();
     const project = join(root, 'Projects', 'Windows sample');
     const { home, metadata } = makeWorkSession(root, project);
+    const workpad = join(root, '.task', 'workpad.md');
+    mkdirSync(join(root, '.task'));
+    writeFileSync(workpad, 'unrelated parent');
     const release = join(home, 'runtime', 'releases', 'sha256-' + 'b'.repeat(64));
     mkdirSync(release, { recursive: true });
     writeFileSync(join(release, 'runtime-bundle.manifest.json'), '{}');
@@ -133,6 +136,7 @@ describe('work-session filesystem mutation authority', () => {
     }, options(home, release));
     expect(write.ok, write.message).toBe(true);
     expect(readFileSync(join(project, 'hello.txt'), 'utf8')).toBe('user-owned');
+    expect(readFileSync(workpad, 'utf8')).toBe('unrelated parent');
     const escape = await executeTool('fs.write', {
       workSession: metadata.workSession, path: '../../escape.txt', content: 'no',
     }, options(home, release));

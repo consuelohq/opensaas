@@ -916,8 +916,11 @@ async function cmdApplyPatch(argv) {
 // ── workpad logging ──
 
 function logToWorkpad(filePath, action) {
+  // Ordinary work sessions have no repository workpad. Never append to
+  // metadata discovered in a parent outside the authorized directory.
+  if (process.env.WORK_SESSION) return;
   let dir = process.cwd();
-  while (dir !== '/') {
+  while (dir !== path.dirname(dir)) {
     const taskMeta = findTaskMeta(dir);
     const candidates = [];
     if (taskMeta?.data) candidates.push(getTaskWorkpadPath(taskMeta.dir, taskMeta.data));

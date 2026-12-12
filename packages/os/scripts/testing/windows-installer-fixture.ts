@@ -216,7 +216,11 @@ Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
     if (!read.includes('signed-in-user-read-marker')) throw new Error('Could not read a user project file.');
     await call('call', { tool: 'fs.write', workSession, input: { path: 'output.txt', content: 'edited-by-agent' } });
     if (readFileSync(join(project, 'output.txt'), 'utf8') !== 'edited-by-agent') throw new Error('User project edit missing.');
-    process.stdout.write('Signed get_steering and work-session file read and write passed as a standard Windows user.\n');
+    await call('call', { tool: 'fs.apply_patch', workSession, input: {
+      patchText: ['*** Begin Patch', '*** Update File: output.txt', '@@', '-edited-by-agent', '+patched-by-agent', '*** End Patch'].join('\n'),
+    } });
+    if (readFileSync(join(project, 'output.txt'), 'utf8').trim() !== 'patched-by-agent') throw new Error('User project patch missing.');
+    process.stdout.write('Signed get_steering and work-session read, write and patch passed as a standard Windows user.\n');
     const unsigned = await fetch('http://127.0.0.1:46880/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'unsigned-fixture', method: 'tools/list' }) });
     const unsignedBody = await unsigned.json().catch(() => null) as { result?: { tools?: unknown[] } } | null;
     if (unsigned.ok && Array.isArray(unsignedBody?.result?.tools)) throw new Error('Unsigned MCP passed the connected Windows gateway.');
