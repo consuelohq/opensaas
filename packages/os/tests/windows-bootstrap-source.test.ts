@@ -119,6 +119,12 @@ describe('Windows PowerShell bootstrap source', () => {
 });
 
 describe('Windows native acceptance source', () => {
+  it('does not forward stale compression metadata from either decoded fixture proxy hop', () => {
+    const fixture = source('scripts/testing/windows-installer-fixture.ts');
+    expect(fixture.match(/headers\.set\('accept-encoding',\s*'identity'\)/g)).toHaveLength(2);
+    expect(fixture.match(/responseHeaders\.delete\('content-encoding'\)/g)).toHaveLength(2);
+    expect(fixture.match(/responseHeaders\.delete\('content-length'\)/g)).toHaveLength(2);
+  });
   it('isolates the inbox PowerShell module path from the PowerShell 7 parent', () => {
     const fixture = source('scripts/testing/windows-installer-fixture.ts');
 

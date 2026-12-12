@@ -119,9 +119,17 @@ const token=args[args.indexOf('--token-file')+1];
 const upstream=args[args.indexOf('--url')+1];
 if(!args.includes('tunnel')||!args.includes('run')||!args.includes('--no-autoupdate')||!args.includes('--token-file')||readFileSync(token,'utf8').trim()!==${JSON.stringify(fixtureToken)}||upstream!=='http://127.0.0.1:46320') throw new Error('Unexpected connector invocation');
 Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
-  const url=new URL(request.url); const headers=new Headers(request.headers);
-  headers.set('host',${JSON.stringify(workspaceHost)}); headers.delete('content-length'); headers.delete('connection');
-  return fetch(new URL(url.pathname+url.search,upstream),{method:request.method,headers,body:request.method==='GET'||request.method==='HEAD'?undefined:await request.arrayBuffer()});
+  try {
+    const url=new URL(request.url); const headers=new Headers(request.headers);
+    headers.set('host',${JSON.stringify(workspaceHost)}); headers.delete('content-length'); headers.delete('connection');
+    headers.set('accept-encoding','identity');
+    const response=await fetch(new URL(url.pathname+url.search,upstream),{method:request.method,headers,body:request.method==='GET'||request.method==='HEAD'?undefined:await request.arrayBuffer()});
+    const responseHeaders=new Headers(response.headers);
+    responseHeaders.delete('content-encoding'); responseHeaders.delete('content-length'); responseHeaders.delete('transfer-encoding');
+    return new Response(response.body,{status:response.status,headers:responseHeaders});
+  } catch {
+    return new Response('Fixture ingress unavailable',{status:503});
+  }
 }});`);
     await run([process.execPath, 'build', '--compile', '--outfile', fixtureExe, source]);
     renameSync(cloudflared, originalTunnel);
@@ -147,12 +155,17 @@ Bun.serve({hostname:'127.0.0.1',port:46880,async fetch(request){
       try {
         const headers = new Headers(request.headers);
         headers.delete('content-length'); headers.delete('connection');
+        headers.set('accept-encoding', 'identity');
         const response = await fetch(new URL(url.pathname + url.search, 'http://127.0.0.1:46880'), { method: request.method, headers, body: request.method === 'GET' ? undefined : await request.arrayBuffer() });
         if (url.pathname === '/mcp' && response.ok) {
           const body = await response.clone().json().catch(() => null) as { result?: { tools?: unknown[] } } | null;
           if (Array.isArray(body?.result?.tools)) signedRequests += 1;
         }
-        return response;
+        const responseHeaders = new Headers(response.headers);
+        responseHeaders.delete('content-encoding');
+        responseHeaders.delete('content-length');
+        responseHeaders.delete('transfer-encoding');
+        return new Response(response.body, { status: response.status, headers: responseHeaders });
       } catch { return new Response('Fixture tunnel unavailable', { status: 503 }); }
     } });
     // Actual lifecycle CLI -> service -> native Caddy -> simulated tunnel ->
