@@ -68,8 +68,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 class Cloudflare:
     def __init__(self, token, account_id):
-        if not token or not account_id or not all(c in "0123456789abcdef" for c in account_id):
-            raise ValueError("Cloudflare API token and account ID are required")
+        token = token.strip()
+        account_id = account_id.strip()
+        if not token or any(not 33 <= ord(character) <= 126 for character in token):
+            raise ValueError("Invalid Cloudflare API credential")
+        if len(account_id) != 32 or not all(c in "0123456789abcdef" for c in account_id):
+            raise ValueError("Invalid Cloudflare account ID")
         self.token = token
         self.account = f"/accounts/{account_id}/rules/lists"
         self.opener = urllib.request.build_opener(NoRedirect())
