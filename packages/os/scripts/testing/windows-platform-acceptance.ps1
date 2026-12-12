@@ -34,10 +34,12 @@ $ownedBun = $null
 try {
   Remove-Item -LiteralPath $testProfile -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Path $testProfile -Force | Out-Null
+  $env:BUN_INSTALL = Join-Path $testProfile '.bun'
   $env:USERPROFILE = $testProfile
   $env:HOME = $testProfile
   $env:PATH = (($originalPath -split ';') | Where-Object { $_ -notmatch '(?i)bun' }) -join ';'
 
+  Write-Host 'Checking Bun on a clean profile.'
   $ownedBun = & $bootstrap -ResolveBunOnly
   if ($ownedBun -isnot [string]) { throw 'Clean-profile Bun resolution must return exactly one executable path.' }
   $ownedBun = $ownedBun.Trim()
@@ -79,11 +81,13 @@ process.on('SIGTERM', () => server.stop(true));
   Set-Content -LiteralPath $workspaceMarker -Encoding utf8 -Value '{"workspace":"preserve"}'
   Set-Content -LiteralPath $contentMarker -Encoding utf8 -Value 'preserve'
 
+  Write-Host 'Starting native host.'
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json
   if ($LASTEXITCODE -ne 0) { throw 'Native Windows service installation failed.' }
   $installed = $true
 
   # Prove the actual Windows file attributes pass the lifecycle trust reader.
+  Write-Host 'Checking release trust.'
   $trustPath = Join-Path $consueloHome 'runtime\trusted-release-keys.json'
   $priorTrust = $env:CONSUELO_RELEASE_PUBLIC_KEYS_BASE64
   try {
@@ -98,7 +102,8 @@ process.on('SIGTERM', () => server.stop(true));
     }
     Push-Location $packageRoot
     try {
-      & $ownedBun -e 'import { trustedReleaseKeysFromEnvironment } from "./scripts/lifecycle.ts"; import { join } from "node:path"; const keys = trustedReleaseKeysFromEnvironment(join(process.env.USERPROFILE, ".consuelo")); if (!keys["windows-acceptance"]) process.exit(1);'
+      & $ownedBun -e "import { trustedReleaseKeysFromEnvironment } from './scripts/lifecycle.ts'; import { join } from 'node:path'; const keys = trustedReleaseKeysFromEnvironment(join(process.env.USERPROFILE, '.consuelo')); if (!keys['windows-acceptance']) process.exit(1);"
+
       if ($LASTEXITCODE -ne 0) { throw 'Native Windows lifecycle rejected its bootstrap trust file.' }
     } finally {
       Pop-Location
@@ -123,9 +128,10 @@ process.on('SIGTERM', () => server.stop(true));
   } while (-not $health -and [DateTime]::UtcNow -lt $deadline)
   if (-not $health -or $health.name -ne 'consuelo-os') { throw 'Native Windows service health did not become ready.' }
 
-  $configuration = (& sc.exe qc ConsueloOS 2>&1 | Out-String)
-  if ($configuration -notmatch 'AUTO_START') { throw 'Windows service is not configured for boot persistence.' }
-  if ($configuration -notmatch 'NT SERVICE\\ConsueloOS') { throw 'Windows service is not using its service-specific virtual account.' }
+  Write-Host 'Checking startup entry, restart and uninstall.'
+  $startup = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').ConsueloOS
+  if (-not $startup.Contains($serviceHost) -or -not $startup.Contains('--user-agent')) { throw 'No user sign-in entry.' }
+  if (Get-Service ConsueloOS -ErrorAction SilentlyContinue) { throw 'Unexpected machine service.' }
 
   $status = & $ownedBun $platformCli status --home $consueloHome --bun $serviceBun --service-host $serviceHost --json | ConvertFrom-Json
   if ($status.state -ne 'running') { throw "Unexpected Windows service state: $($status.state)" }
@@ -135,19 +141,11 @@ process.on('SIGTERM', () => server.stop(true));
   if ($diagnostics.bunExecutable -ne $serviceBun) { throw 'Diagnostics did not report the protected persisted Bun path.' }
 
   $acl = (& icacls.exe $consueloHome 2>&1 | Out-String)
-  if ($acl -notmatch 'ConsueloOS') { throw 'Consuelo service ACL entry is missing.' }
-  $profileAncestor = $testProfile
-  while ($profileAncestor -and $profileAncestor -ne [IO.Path]::GetPathRoot($profileAncestor)) {
-    $profileAcl = (& icacls.exe $profileAncestor 2>&1 | Out-String)
-    if ($profileAcl -notmatch 'ConsueloOS') {
-      throw "Consuelo service profile traversal ACL entry is missing: $profileAncestor"
-    }
-    $profileAncestor = Split-Path -Parent $profileAncestor
-  }
+  if ($acl -match 'NT SERVICE\\ConsueloOS') { throw 'Legacy service still has access.' }
 
   & $ownedBun $platformCli uninstall-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --dry-run --json | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Windows uninstall dry run failed.' }
-  if ((& sc.exe query ConsueloOS 2>&1 | Out-String) -notmatch 'RUNNING') { throw 'Dry-run uninstall mutated the service.' }
+  if ((& $ownedBun $platformCli status --home $consueloHome --json | ConvertFrom-Json).state -ne 'running') { throw 'Dry-run uninstall mutated the service.' }
 
   & $ownedBun $platformCli uninstall-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Windows service uninstall failed.' }
@@ -161,6 +159,7 @@ process.on('SIGTERM', () => server.stop(true));
 
   Copy-Item -LiteralPath $ownedBun -Destination $serviceBun -Force
   Copy-Item -LiteralPath $builtService -Destination $serviceHost -Force
+  Write-Host 'Starting native host.'
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Windows service reinstall failed.' }
   $installed = $true

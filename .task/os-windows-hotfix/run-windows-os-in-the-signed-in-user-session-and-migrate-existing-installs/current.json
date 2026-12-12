@@ -1,0 +1,20 @@
+{
+  "area": "os-windows-hotfix",
+  "stream": "stream/os-windows-hotfix",
+  "taskBranch": "task/os-windows-hotfix/run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs",
+  "baseBranch": "stream/os-windows-hotfix",
+  "sourceBranch": "main",
+  "startFrom": "main",
+  "prNumber": 2860,
+  "prUrl": "https://github.com/consuelohq/opensaas/pull/2860",
+  "githubPrUrl": "https://github.com/consuelohq/opensaas/pull/2860",
+  "graphitePrUrl": "https://app.graphite.com/github/pr/consuelohq/opensaas/2860/run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs",
+  "taskPrUrl": "https://github.com/consuelohq/opensaas/pull/2860",
+  "taskGraphitePrUrl": "https://app.graphite.com/github/pr/consuelohq/opensaas/2860/run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs",
+  "worktreePath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs",
+  "repoRoot": "/Users/kokayi/Dev/opensaas",
+  "taskSession": "tsk_3f0e266d4a0a",
+  "tmuxSession": "opensaas-os-windows-hotfix-run-windows-os-in-the-signed-in-user-session-and-3f0e266d",
+  "sessionPath": "/Users/kokayi/.consuelo/node/tasks/worktrees/task-os-windows-hotfix-run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs/.task/os-windows-hotfix/run-windows-os-in-the-signed-in-user-session-and-migrate-existing-installs/session.json",
+  "createdAt": "2026-12-12T21:39:16.699Z"
+}

@@ -73,6 +73,16 @@ export function managedWorktreeRoots(managedRepoRoot: string): string[] {
   }
 }
 
+// Outside a configured checkout the facade runs in the installed bundle.
+// That directory is already fenced by the home check. It has no worktrees.
+function isInstalledRelease(cwd: string, home: string): boolean {
+  if (!fs.existsSync(cwd)) return false;
+  const release = canonicalExistingPath(cwd);
+  return path.relative(path.join(home, 'runtime', 'releases'), path.dirname(release)) === ''
+    && fs.existsSync(path.join(release, 'runtime-bundle.manifest.json'))
+    && !fs.existsSync(path.join(release, '.git'));
+}
+
 export function findProtectedWorkSessionRoot(input: {
   root: string;
   consueloHome: string;
@@ -87,7 +97,7 @@ export function findProtectedWorkSessionRoot(input: {
   }
 
   const managedRepoRoot = input.managedRepoRoot?.trim();
-  if (!managedRepoRoot) return null;
+  if (!managedRepoRoot || isInstalledRelease(managedRepoRoot, consueloHome)) return null;
   const protectedRoot = managedWorktreeRoots(managedRepoRoot)
     .find((candidate) => pathsOverlap(root, candidate));
   return protectedRoot
@@ -107,7 +117,7 @@ export function findProtectedProspectiveWorkSessionRoot(input: {
   }
 
   const managedRepoRoot = input.managedRepoRoot?.trim();
-  if (!managedRepoRoot) return null;
+  if (!managedRepoRoot || isInstalledRelease(managedRepoRoot, consueloHome)) return null;
   const protectedRoot = managedWorktreeRoots(managedRepoRoot)
     .find((candidate) => pathsOverlap(root, candidate));
   return protectedRoot

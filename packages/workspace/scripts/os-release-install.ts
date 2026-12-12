@@ -265,6 +265,7 @@ function windowsSetupSources(domain: string, pathname: string) {
     '@echo off',
     'setlocal',
     'title Consuelo OS Setup',
+    'set "PSModulePath="',
     'echo Starting Consuelo OS setup...',
     '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -Command "' + invoke + '"',
     'set "result=%errorlevel%"',
@@ -272,26 +273,8 @@ function windowsSetupSources(domain: string, pathname: string) {
     'exit /b %result%',
     '',
   ].join('\r\n');
-  const elevation = [
-    '$ErrorActionPreference = "Stop"',
-    '$identity = [Security.Principal.WindowsIdentity]::GetCurrent()',
-    '$principal = [Security.Principal.WindowsPrincipal]::new($identity)',
-    'if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {',
-    '  Write-Host "Windows will ask for permission to register the Consuelo OS background service."',
-    '  $sid = $identity.User.Value',
-    // A different credential would bind the browser, service and files to the wrong user.
-    '  $check = "if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne \'$sid\') { exit 42 }"',
-    "  $command = $check + '; " + invoke.replaceAll("'", "''") + "'",
-    '  $arguments = \'-NoLogo -NoProfile -Command "\' + $command + \'"\'',
-    '  $powershell = Join-Path ([Environment]::SystemDirectory) "WindowsPowerShell\\v1.0\\powershell.exe"',
-    '  try { $child = Start-Process -FilePath $powershell -Verb RunAs -Wait -PassThru -ArgumentList $arguments -ErrorAction Stop }',
-    '  catch { if ($_.Exception.NativeErrorCode -eq 1223) { throw "Setup was cancelled at the Windows permission prompt. Open Consuelo Setup to try again." }; throw }',
-    '  if ($child.ExitCode -eq 42) { throw "Windows supplied a different administrator account. Sign in to the Windows administrator account that will own Consuelo, then open setup again." }',
-    '  if ($child.ExitCode -ne 0) { throw "Consuelo setup failed in the administrator window (exit $($child.ExitCode))." }',
-    '  return',
-    '}',
-  ].join('\n');
-  return { origin, elevation, launcher };
+  return { origin, launcher };
+
 }
 
 export function buildWorkerSource(
@@ -447,7 +430,7 @@ const windowsInstallerResponse = async (request, env, url) => {
       });
     }
     const bundleUrl = new URL(RELEASE_PATH + bundle.cloudflareObjectKey, WINDOWS_SETUP.origin).toString();
-    const script = '& {\\n' + WINDOWS_SETUP.elevation + '\\n' +
+    const script = '& {\\n' +
       '  & {\\n' + WINDOWS_BOOTSTRAP.trimEnd() + '\\n  } -BundleUrl ' + powerShellQuote(bundleUrl) +
       ' -BundleSha256 ' + powerShellQuote(bundle.archiveDigest.slice('sha256:'.length)) + '\\n' +
       '}\\n';

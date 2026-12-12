@@ -121,6 +121,29 @@ describe('work-session filesystem mutation authority', () => {
     expect(JSON.stringify(search.data)).toContain('session-note.txt');
   });
 
+  it('edits a user project from an installed runtime without requiring a Git checkout', async () => {
+    const root = makeRoot();
+    const project = join(root, 'Projects', 'Windows sample');
+    const { home, metadata } = makeWorkSession(root, project);
+    const workpad = join(root, '.task', 'workpad.md');
+    mkdirSync(join(root, '.task'));
+    writeFileSync(workpad, 'unrelated parent');
+    const release = join(home, 'runtime', 'releases', 'sha256-' + 'b'.repeat(64));
+    mkdirSync(release, { recursive: true });
+    writeFileSync(join(release, 'runtime-bundle.manifest.json'), '{}');
+    const write = await executeTool('fs.write', {
+      workSession: metadata.workSession, path: 'hello.txt', content: 'user-owned',
+    }, options(home, release));
+    expect(write.ok, write.message).toBe(true);
+    expect(readFileSync(join(project, 'hello.txt'), 'utf8')).toBe('user-owned');
+    expect(readFileSync(workpad, 'utf8')).toBe('unrelated parent');
+    const escape = await executeTool('fs.write', {
+      workSession: metadata.workSession, path: '../../escape.txt', content: 'no',
+    }, options(home, release));
+    expect(escape.ok).toBe(false);
+    expect(existsSync(join(root, 'escape.txt'))).toBe(false);
+  });
+
   it('writes relative to the trusted work-session root without a taskSession', async () => {
     const root = makeRoot();
     const workPath = join(root, 'raycast-extension');
