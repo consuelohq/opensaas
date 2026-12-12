@@ -516,7 +516,9 @@ function assertClackTtyReady(options: InstallOptions): void {
       `stdout.isTTY=${diagnostics.stdoutIsTTY}`,
       `stderr.isTTY=${diagnostics.stderrIsTTY}`,
       `canSetRawMode=${diagnostics.canSetRawMode}`,
-      'Re-run non-interactively with: curl -fsSL https://install.consuelohq.com/os | bash -s -- --yes --install-daemons',
+      process.platform === 'win32'
+        ? 'Open ConsueloSetup.cmd from Downloads to continue setup in its own window.'
+        : 'Re-run non-interactively with: curl -fsSL https://install.consuelohq.com/os | bash -s -- --yes --install-daemons',
     ].join('\n'),
   );
 }

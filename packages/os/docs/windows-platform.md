@@ -6,12 +6,7 @@ Consuelo OS supports native x64 Windows hosts beginning with Windows 10 22H2 (bu
 
 The Windows bootstrap is `scripts/bootstrap.ps1`. It downloads the Windows release artifact into a temporary directory, verifies its required SHA-256 digest, and only then extracts or executes release content. It reuses Bun when present or invokes Bun's official PowerShell installer, then creates a hash-verified service copy at `%USERPROFILE%\.consuelo\bin\bun.exe`. The service persists that protected absolute path, so startup never depends on an interactive user's `PATH` or access to the user's `.bun` directory.
 
-Service registration and removal require an elevated PowerShell window. Normal status, start, stop, restart, lifecycle update, rollback, repair, and diagnostics do not require continuing administrator access. When PowerShell policy blocks the bootstrap, use a process-scoped bypass rather than changing machine policy:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
-```
+Download [Consuelo Setup](https://install.consuelohq.com/os.cmd), open it from Downloads, and approve the Windows permission prompt. Setup opens Windows PowerShell automatically. A Windows administrator account is required to register the background service. Sign in to the account that should own the installation. If you cancel setup, open the same download to retry.
 
 ## Runtime and service model
 

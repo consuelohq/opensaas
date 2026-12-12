@@ -50,6 +50,7 @@ const [primaryAssistant, secondaryAssistant] = heroCopy.assistants;
       </a>
     </div>
 
+    <a class="os-hero__command" data-windows-setup hidden href={heroCopy.windowsSetupHref}>{heroCopy.windowsSetupLabel}</a>
     <button class="os-hero__command" type="button" data-copy-install data-copy-default={heroCopy.copyLabel} aria-label={heroCopy.copyInstallAriaLabel}>
       <code data-install-command>{INSTALL_COMMAND}</code>
       <span data-copy-label>{heroCopy.copyLabel}</span>
@@ -58,9 +59,13 @@ const [primaryAssistant, secondaryAssistant] = heroCopy.assistants;
 </section>
 
 <script>
-  import { installCommandForPlatform } from '../../lib/install-command';
+  import { installCommandForPlatform, WINDOWS_INSTALL_COMMAND } from '../../lib/install-command';
 
   const command = installCommandForPlatform(navigator.platform || navigator.userAgent);
+  if (command === WINDOWS_INSTALL_COMMAND) {
+    document.querySelector('[data-windows-setup]')?.removeAttribute('hidden');
+    document.querySelector('[data-copy-install]')?.setAttribute('hidden', '');
+  }
   document.querySelectorAll('[data-install-command]').forEach((node) => {
     node.textContent = command;
   });
@@ -403,6 +408,15 @@ const [primaryAssistant, secondaryAssistant] = heroCopy.assistants;
     text-align: left;
     transform: translate(-0.06rem, -0.06rem);
     transition: background var(--site-motion-fast), color var(--site-motion-fast), box-shadow var(--site-motion-fast), transform var(--site-motion-fast);
+  }
+
+  .os-hero__command[hidden] {
+    display: none;
+  }
+
+  a.os-hero__command {
+    justify-content: center;
+    text-decoration: none;
   }
 
   .os-hero__command code {

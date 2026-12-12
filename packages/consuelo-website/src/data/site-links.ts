@@ -12,6 +12,7 @@ export const siteLinks = {
   pricing: '/pricing',
   enterprise: '/contact',
   login: 'https://os.consuelohq.com/',
+  windowsSetup: 'https://install.consuelohq.com/os.cmd',
   free: 'https://app.consuelohq.com',
   newsletter: 'mailto:support@consuelohq.com?subject=Consuelo%20newsletter',
   discordDocs: (import.meta.env.PUBLIC_DOCS_URL ?? 'https://docs.consuelohq.com') + '/user-guide/discord-bot/overview',

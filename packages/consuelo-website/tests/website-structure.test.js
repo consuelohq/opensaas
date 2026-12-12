@@ -220,6 +220,7 @@ describe('Consuelo website structure', () => {
   test('should expose auth and the platform installer when rendering the hero', async () => {
     const hero = readSource('src/components/home/HomeHero.astro');
     const { homeHeroRotatingAssistant, INSTALL_COMMAND } = await import(pathToFileURL(join(sourceRoot, 'data/home-content.ts')).href);
+    const { siteLinks } = await import(pathToFileURL(join(sourceRoot, 'data/site-links.ts')).href);
     const { installCommandForPlatform } = await import(pathToFileURL(join(sourceRoot, 'lib/install-command.ts')).href);
     expect(homeHeroRotatingAssistant.assistants).toEqual(['ChatGPT', 'Claude']);
     expect(homeHeroRotatingAssistant.signInLabel).toBe('SIGN IN');
@@ -227,6 +228,11 @@ describe('Consuelo website structure', () => {
     expect(INSTALL_COMMAND).toContain('https://install.consuelohq.com/os');
     expect(installCommandForPlatform('MacIntel')).toBe(INSTALL_COMMAND);
     expect(installCommandForPlatform('Win32')).toBe('irm https://install.consuelohq.com/os.ps1 | iex');
+    expect(siteLinks.windowsSetup).toBe('https://install.consuelohq.com/os.cmd');
+    expect(homeHeroRotatingAssistant.windowsSetupHref).toBe(siteLinks.windowsSetup);
+    expect(homeHeroRotatingAssistant.windowsSetupLabel).toBe('Download Windows setup');
+    expect(hero).toContain('href={heroCopy.windowsSetupHref}');
+    expect(hero).toContain('{heroCopy.windowsSetupLabel}');
     expect(hero).toContain('data-copy-install');
     expect(hero).toContain('if (!navigator.clipboard)');
     expect(hero).toContain('await navigator.clipboard.writeText(command)');

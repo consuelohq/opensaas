@@ -9,7 +9,7 @@ import {
 import { dirname, join, relative, resolve } from 'node:path';
 
 import {
-  verifyRuntimeBundleArchive,
+  verifyRuntimeBundleInstalledEntries,
   type RuntimeBundleArchiveEntry,
   type RuntimeBundleManifest,
 } from '../distribution/runtime-bundle';
@@ -51,7 +51,7 @@ export function verifyInstalledRuntimeRelease(releasePath: string): RuntimeBundl
     throw new Error('runtime release directory is missing');
   }
   const entries = collectInstalledRuntimeEntries(resolvedReleasePath);
-  return verifyRuntimeBundleArchive(entries);
+  return verifyRuntimeBundleInstalledEntries(entries);
 }
 
 function currentRelease(paths: ReturnType<typeof resolveLifecyclePaths>): {
