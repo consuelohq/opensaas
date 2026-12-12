@@ -193,11 +193,28 @@ function Remove-ConsueloLegacyService {
     if ($wasRunning) { Start-Service -Name ConsueloOS -ErrorAction SilentlyContinue }
     throw 'The old service could not be removed. Open Consuelo Setup again and approve the one-time Windows prompt.'
   }
-  # Revoke only the former service's direct grants. Leave other users and
-  # user-created ACLs alone, including any protected subdirectories.
-  foreach ($directory in @($ResolvedHome, (Split-Path -Parent $ResolvedHome))) {
-    & icacls.exe $directory /remove:g "*$serviceSid" | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "Could not remove the legacy service grant on $directory." }
+  Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome -ServiceSid $serviceSid
+}
+
+function Remove-ConsueloLegacyGrants {
+  param([string]$ResolvedHome, [string]$ServiceSid)
+  # Private state must lose the old modify grant. Its parent may be shared,
+  # managed by an administrator or even the root of a drive.
+  $icacls = Join-Path ([Environment]::SystemDirectory) 'icacls.exe'
+  & $icacls $ResolvedHome /remove:g "*$ServiceSid" | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "Could not remove the legacy service grant on $ResolvedHome." }
+
+  # Only clean up the former traverse grant on the actual user's profile.
+  # A policy-managed profile may deny ACL changes even to its owner.
+  $parent = Split-Path -Parent $ResolvedHome
+  $profileDirectory = [Environment]::GetFolderPath('UserProfile')
+  if ($parent -eq $profileDirectory -and $parent -ne [IO.Path]::GetPathRoot($ResolvedHome)) {
+    try {
+      & $icacls $parent /remove:g "*$ServiceSid" | Out-Host
+      if ($LASTEXITCODE -ne 0) { throw 'Windows denied the profile ACL change.' }
+    } catch {
+      Write-Warning 'Windows kept the retired service traversal entry on the profile. Setup will continue.'
+    }
   }
 }
 

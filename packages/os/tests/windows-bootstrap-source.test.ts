@@ -28,6 +28,14 @@ describe('Windows PowerShell bootstrap source', () => {
     expect(bootstrap).not.toContain('Run as administrator');
   });
 
+  it('does not require a user to edit a custom home parent or drive ACL during migration', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).not.toContain('foreach ($directory in @($ResolvedHome, (Split-Path -Parent $ResolvedHome)))');
+    expect(bootstrap).toContain('if ($parent -eq $profileDirectory');
+    expect(bootstrap).toContain('Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome');
+    expect(source('scripts/testing/windows-platform-acceptance.ps1')).toContain('Legacy cleanup changed an unrelated parent ACL.');
+  });
+
   it('preserves the public Home flag without shadowing PowerShell HOME', () => {
     const bootstrap = source('scripts/bootstrap.ps1');
 

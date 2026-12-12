@@ -81,6 +81,25 @@ process.on('SIGTERM', () => server.stop(true));
   Set-Content -LiteralPath $workspaceMarker -Encoding utf8 -Value '{"workspace":"preserve"}'
   Set-Content -LiteralPath $contentMarker -Encoding utf8 -Value 'preserve'
 
+  # Recreate the previous direct grants inside the disposable test profile.
+  # Keep the real profile and machine service registry out of this fixture.
+  & {
+    . $bootstrap -ResolveBunOnly -SkipBunInstall | Out-Null
+    $sidOutput = (& sc.exe showsid ConsueloOS | Out-String)
+    if ($sidOutput -notmatch 'S-1-5-80(?:-\d+){5}') { throw 'Missing legacy service SID.' }
+    $sid = $Matches[0]
+    & icacls.exe $testProfile /grant:r ('*' + $sid + ':(X)') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the test traversal grant.' }
+    & icacls.exe $consueloHome /grant:r ('*' + $sid + ':(OI)(CI)M') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the test home grant.' }
+    $parentAcl = (Get-Acl -LiteralPath $testProfile).Sddl
+    if (-not (Get-Acl -LiteralPath $consueloHome).Sddl.Contains($sid)) { throw 'Legacy grant fixture missing.' }
+    Remove-ConsueloLegacyGrants -ResolvedHome $consueloHome -ServiceSid $sid
+    if ((Get-Acl -LiteralPath $consueloHome).Sddl.Contains($sid)) { throw 'Legacy modify grant was not removed.' }
+    if ((Get-Acl -LiteralPath $testProfile).Sddl -ne $parentAcl) { throw 'Legacy cleanup changed an unrelated parent ACL.' }
+    Write-Host 'Standard-user legacy grant cleanup passed.'
+  }
+
   Write-Host 'Starting native host.'
   & $ownedBun $platformCli install-service --home $consueloHome --bun $serviceBun --service-host $serviceHost --json
   if ($LASTEXITCODE -ne 0) { throw 'Native Windows service installation failed.' }
