@@ -7,6 +7,7 @@ import path from 'node:path';
 import { resolveConsueloHomeLayout } from '../lib/consuelo-home';
 import {
   startMacosSupervisedSidecars,
+  startWindowsSupervisedSidecars,
   type MacosSupervisedSidecars,
 } from '../lib/macos-supervised-sidecars';
 import { startDefaultNativeLifecycleEndpoint } from '../lib/native-lifecycle-endpoint';
@@ -317,10 +318,21 @@ if (import.meta.main) {
 
   let taskWorktreeGcScheduler: TaskWorktreeGcScheduler | undefined;
   let macosSidecars: MacosSupervisedSidecars | undefined;
+  let windowsSidecars: MacosSupervisedSidecars | undefined;
   try {
     await pool.start();
     if (process.platform === 'darwin') {
       macosSidecars = await startMacosSupervisedSidecars({
+        consueloHome: layout.home,
+        runtimeRoot: () => workerRuntime().root,
+        onError(error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
+          process.stderr.write(`[Consuelo OS] ${message}\n`);
+        },
+      });
+    }
+    if (process.platform === 'win32') {
+      windowsSidecars = await startWindowsSupervisedSidecars({
         consueloHome: layout.home,
         runtimeRoot: () => workerRuntime().root,
         onError(error: unknown) {
@@ -359,6 +371,7 @@ if (import.meta.main) {
   } catch (error: unknown) {
     taskWorktreeGcScheduler?.stop();
     await macosSidecars?.stop();
+    await windowsSidecars?.stop();
     await pool.stop();
     heartbeatScheduler?.stop();
     await lifecycleEndpoint?.close();
@@ -399,6 +412,7 @@ if (import.meta.main) {
     }
     try {
       await macosSidecars?.stop();
+      await windowsSidecars?.stop();
     } catch (error: unknown) {
       failure ??= error;
     }

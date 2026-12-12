@@ -1058,7 +1058,7 @@ function materializeWorkspaceConnectorBootstrap(input: {
           mode: 0o600,
         });
       }
-    } else if (plan.launchd) {
+    } else if (plan.launchd && input.platform !== 'win32') {
       const plistPath = path.join(
         input.nodeHome,
         'security',

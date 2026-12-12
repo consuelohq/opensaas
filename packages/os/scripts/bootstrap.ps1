@@ -112,6 +112,64 @@ function Set-ConsueloReleaseTrust {
   (Get-Item -LiteralPath $path -Force).IsReadOnly = $true
 }
 
+function Install-VerifiedWindowsConnectorDependencies {
+  param([string]$ResolvedHome, [string]$Staging)
+  $binDirectory = Join-Path $ResolvedHome 'bin'
+  $dependencies = @(
+    @{
+      Name = 'cloudflared.exe'; Asset = 'cloudflared-windows-amd64.exe'
+      Url = 'https://github.com/cloudflare/cloudflared/releases/download/2026.6.1/cloudflared-windows-amd64.exe'
+      AssetSha256 = '5253e66f1f493c4e13539749f1aa86fd0c61e3072900fec29a44ba046a6d97e2'
+      ExeSha256 = '5253e66f1f493c4e13539749f1aa86fd0c61e3072900fec29a44ba046a6d97e2'
+    }
+    @{
+      Name = 'caddy.exe'; Asset = 'caddy_2.11.4_windows_amd64.zip'
+      Url = 'https://github.com/caddyserver/caddy/releases/download/v2.11.4/caddy_2.11.4_windows_amd64.zip'
+      AssetSha256 = '1708333f79e274c7697285afe6d592ab39314e0b131e9ec6bea08ad27df62ebf'
+      ExeSha256 = '5cb9ab71e5756ce72840b8234177a2f40c8b4ab47a806b8e841e2b784e9df62b'
+    }
+  )
+  $verifiedFiles = @()
+  foreach ($dependency in $dependencies) {
+    $destination = Join-Path $binDirectory $dependency.Name
+    if (Test-Path -LiteralPath $destination) {
+      $existing = Get-Item -LiteralPath $destination -Force
+      if ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Managed Windows dependency must be a regular file: $($dependency.Name)"
+      }
+      if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -eq $dependency.ExeSha256) { continue }
+    }
+    Write-Host "Downloading verified Windows dependency: $($dependency.Name)"
+    $assetPath = Join-Path $Staging $dependency.Asset
+    Invoke-WebRequest -UseBasicParsing -Uri $dependency.Url -OutFile $assetPath
+    if ((Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash -ne $dependency.AssetSha256) {
+      throw "Windows dependency checksum mismatch: $($dependency.Name)"
+    }
+    $source = $assetPath
+    if ($dependency.Asset.EndsWith('.zip')) {
+      $dependencyDirectory = Join-Path $Staging 'caddy-verified'
+      Expand-Archive -LiteralPath $assetPath -DestinationPath $dependencyDirectory
+      $source = Join-Path $dependencyDirectory $dependency.Name
+    }
+    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $dependency.ExeSha256) {
+      throw "Windows dependency executable checksum mismatch: $($dependency.Name)"
+    }
+    $verifiedFiles += @{ Source = $source; Destination = $destination; Sha256 = $dependency.ExeSha256 }
+  }
+  if ($verifiedFiles.Count -eq 0) { return }
+  $service = Get-Service -Name ConsueloOS -ErrorAction SilentlyContinue
+  if ($service -and $service.Status -ne 'Stopped') {
+    Stop-Service -InputObject $service -ErrorAction Stop
+    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+  }
+  foreach ($file in $verifiedFiles) {
+    Copy-Item -LiteralPath $file.Source -Destination $file.Destination -Force
+    if ((Get-FileHash -LiteralPath $file.Destination -Algorithm SHA256).Hash -ne $file.Sha256) {
+      throw "Integrity verification failed for $($file.Destination)."
+    }
+  }
+}
+
 function Invoke-ConsueloWindowsBootstrap {
   Assert-SupportedWindowsHost
   if ($ResolveBunOnly) {
@@ -165,6 +223,7 @@ function Invoke-ConsueloWindowsBootstrap {
 
     $binDirectory = Join-Path $resolvedHome 'bin'
     New-Item -ItemType Directory -Path $binDirectory -Force | Out-Null
+    Install-VerifiedWindowsConnectorDependencies -ResolvedHome $resolvedHome -Staging $staging
     $serviceBunExecutable = Join-Path $binDirectory 'bun.exe'
     $serviceHost = Join-Path $binDirectory 'Consuelo.Windows.Service.exe'
     foreach ($file in @(

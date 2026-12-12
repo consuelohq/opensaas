@@ -8,6 +8,15 @@ const source = (path: string): string =>
   readFileSync(resolve(osRoot, path), 'utf8');
 
 describe('Windows PowerShell bootstrap source', () => {
+  it('provisions digest-verified native ingress and tunnel dependencies before registering the service', () => {
+    const bootstrap = source('scripts/bootstrap.ps1');
+    expect(bootstrap).toContain('cloudflared-windows-amd64.exe');
+    expect(bootstrap).toContain('5253e66f1f493c4e13539749f1aa86fd0c61e3072900fec29a44ba046a6d97e2');
+    expect(bootstrap).toContain('1708333f79e274c7697285afe6d592ab39314e0b131e9ec6bea08ad27df62ebf');
+    expect(bootstrap).toContain('5cb9ab71e5756ce72840b8234177a2f40c8b4ab47a806b8e841e2b784e9df62b');
+    expect(bootstrap.indexOf('Install-VerifiedWindowsConnectorDependencies -ResolvedHome')).toBeLessThan(bootstrap.indexOf('install-service `'));
+    expect(source('scripts/server/supervisor.ts')).toContain('startWindowsSupervisedSidecars');
+  });
   it('preserves the public Home flag without shadowing PowerShell HOME', () => {
     const bootstrap = source('scripts/bootstrap.ps1');
 
