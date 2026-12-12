@@ -32,6 +32,9 @@ describe('Windows PowerShell bootstrap source', () => {
     const bootstrap = source('scripts/bootstrap.ps1');
     expect(bootstrap).not.toContain('foreach ($directory in @($ResolvedHome, (Split-Path -Parent $ResolvedHome)))');
     expect(bootstrap).toContain('if ($parent -eq $profileDirectory');
+    expect(bootstrap).toContain('GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])');
+    expect(bootstrap).toContain('$acl.RemoveAccessRuleSpecific($rule)');
+    expect(bootstrap).not.toContain('/remove:g');
     expect(bootstrap).toContain('Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome');
     expect(source('scripts/testing/windows-platform-acceptance.ps1')).toContain('Legacy cleanup changed an unrelated parent ACL.');
   });

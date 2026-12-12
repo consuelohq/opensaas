@@ -20,7 +20,10 @@ started: 2026-12-12
 
 ## files changed
 
-- none yet
+- `packages/os/scripts/bootstrap.ps1`
+- `packages/os/scripts/testing/windows-platform-acceptance.ps1`
+- `packages/os/tests/windows-bootstrap-source.test.ts`
+
 
 ## workspace-owned: files changed
 
@@ -63,3 +66,5 @@ bun run task:finish
 ## Migration review evidence
 - Reproduced unconditional parent mutation in the regression test. The migration now removes the old private modify grant, skips custom parents and drive roots, and treats a denied traversal cleanup on the actual user profile as a warning.
 - All 31 focused Windows checks passed locally. Added real SID and ACL checks to the standard-account native smoke using only its disposable custom profile.
+
+- Windows job 150833519791 proved that icacls could not resolve an unregistered service SID in the legacy grant fixture. Both the fixture and cleanup now use typed Windows ACLs and numeric SIDs, requiring no account lookup. Cleanup matches only explicit allow entries.

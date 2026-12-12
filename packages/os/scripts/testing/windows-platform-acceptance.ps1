@@ -88,10 +88,17 @@ process.on('SIGTERM', () => server.stop(true));
     $sidOutput = (& sc.exe showsid ConsueloOS | Out-String)
     if ($sidOutput -notmatch 'S-1-5-80(?:-\d+){5}') { throw 'Missing legacy service SID.' }
     $sid = $Matches[0]
-    & icacls.exe $testProfile /grant:r ('*' + $sid + ':(X)') | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the test traversal grant.' }
-    & icacls.exe $consueloHome /grant:r ('*' + $sid + ':(OI)(CI)M') | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the test home grant.' }
+    $identity = [Security.Principal.SecurityIdentifier]::new($sid)
+    $profileSecurity = Get-Acl -LiteralPath $testProfile
+    $profileSecurity.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+      $identity, [Security.AccessControl.FileSystemRights]::Traverse, [Security.AccessControl.AccessControlType]::Allow))
+    [IO.Directory]::SetAccessControl($testProfile, $profileSecurity)
+    $homeSecurity = Get-Acl -LiteralPath $consueloHome
+    $homeSecurity.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+      $identity, [Security.AccessControl.FileSystemRights]::Modify,
+      [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
+      [Security.AccessControl.PropagationFlags]::None, [Security.AccessControl.AccessControlType]::Allow))
+    [IO.Directory]::SetAccessControl($consueloHome, $homeSecurity)
     $parentAcl = (Get-Acl -LiteralPath $testProfile).Sddl
     if (-not (Get-Acl -LiteralPath $consueloHome).Sddl.Contains($sid)) { throw 'Legacy grant fixture missing.' }
     Remove-ConsueloLegacyGrants -ResolvedHome $consueloHome -ServiceSid $sid

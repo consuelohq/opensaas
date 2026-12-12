@@ -196,22 +196,39 @@ function Remove-ConsueloLegacyService {
   Remove-ConsueloLegacyGrants -ResolvedHome $ResolvedHome -ServiceSid $serviceSid
 }
 
+function Revoke-ConsueloServiceAccess {
+  param([string]$Directory, [Security.Principal.SecurityIdentifier]$Sid)
+  # After SCM deletion this SID may not resolve to a name. Work directly
+  # with security identifiers and preserve unrelated, inherited and deny ACEs.
+  $acl = Get-Acl -LiteralPath $Directory
+  $changed = $false
+  foreach ($rule in $acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+    if ($rule.IdentityReference.Value -eq $Sid.Value -and
+        $rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow) {
+      $acl.RemoveAccessRuleSpecific($rule)
+      $changed = $true
+    }
+  }
+  if ($changed) {
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+      [IO.Directory]::SetAccessControl($Directory, $acl)
+    } else {
+      [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]::new($Directory), $acl)
+    }
+  }
+}
+
 function Remove-ConsueloLegacyGrants {
   param([string]$ResolvedHome, [string]$ServiceSid)
   # Private state must lose the old modify grant. Its parent may be shared,
   # managed by an administrator or even the root of a drive.
-  $icacls = Join-Path ([Environment]::SystemDirectory) 'icacls.exe'
-  & $icacls $ResolvedHome /remove:g "*$ServiceSid" | Out-Host
-  if ($LASTEXITCODE -ne 0) { throw "Could not remove the legacy service grant on $ResolvedHome." }
-
-  # Only clean up the former traverse grant on the actual user's profile.
-  # A policy-managed profile may deny ACL changes even to its owner.
+  $sid = [Security.Principal.SecurityIdentifier]::new($ServiceSid)
+  Revoke-ConsueloServiceAccess -Directory $ResolvedHome -Sid $sid
   $parent = Split-Path -Parent $ResolvedHome
   $profileDirectory = [Environment]::GetFolderPath('UserProfile')
   if ($parent -eq $profileDirectory -and $parent -ne [IO.Path]::GetPathRoot($ResolvedHome)) {
     try {
-      & $icacls $parent /remove:g "*$ServiceSid" | Out-Host
-      if ($LASTEXITCODE -ne 0) { throw 'Windows denied the profile ACL change.' }
+      Revoke-ConsueloServiceAccess -Directory $parent -Sid $sid
     } catch {
       Write-Warning 'Windows kept the retired service traversal entry on the profile. Setup will continue.'
     }
