@@ -139,6 +139,7 @@ body{background:var(--trace-bg)!important;color:var(--trace-cream)!important}
 #tbmLiveTraceModal .trxToolName,#tbmLiveTraceModal .trxCost{color:var(--trace-cream)!important}
 #tbmLiveTraceModal .trxLatency,#tbmLiveTraceModal .trxTokens,#tbmLiveTraceModal .trxJson{color:var(--trace-muted)!important}
 #tbmLiveTraceModal .trxBranch{color:var(--branch-color-light,var(--trace-cream))!important;text-shadow:none!important}
+#tbmLiveTraceModal .trxSessionStream{color:var(--trace-muted)!important;font-size:.84em;font-weight:400;text-shadow:none!important}
 #tbmLiveTraceModal .trxTraceId{color:var(--trace-muted)!important}
 #tbmLiveTraceModal .trxCost{color:var(--trace-amber)!important;font-weight:600!important}
 #tbmLiveTraceModal .trxToolIcon.success{color:#687a53!important}

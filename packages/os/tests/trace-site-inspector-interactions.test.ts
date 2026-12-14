@@ -11,6 +11,8 @@ import {
   branchName,
   childTraceRecords,
   sessionDisplayName,
+  sessionPresentation,
+  formatSessionIdentity,
   totalTokens,
 } from '../scripts/lib/trace-site-inspector/model';
 import {
@@ -73,6 +75,17 @@ describe('Trace Burn keyboard and row interaction contracts', () => {
     expect(branchName(row)).toBe('/private/var/folders/aa/bb/T/consuelo-work-session-fs-UF3Sz2/work');
     expect(sessionDisplayName(row)).toBe('work');
     expect(sessionDisplayName({ branch: 'task/os/example', taskSession: 'tsk_1' })).toBe('task/os/example');
+  });
+
+  it('formats task titles and streams without changing canonical session identities', () => {
+    const row = { branch: 'task/os/simplify-node-names-across-nodes-and-tracing', taskSession: 'tsk_1' };
+    expect(sessionPresentation(row)).toEqual({ title: 'Simplify Node Names Across Nodes and Tracing', stream: 'OS' });
+    expect(branchName(row)).toBe(row.branch);
+    expect(formatSessionIdentity('task/os-trace-sessions/fix-mcp-api-ui')).toEqual({ title: 'Fix MCP API UI', stream: 'OS Trace Sessions' });
+    expect(sessionPresentation({ workPath: '/Users/example/Storage Observatory', workSession: 'wrk_1' })).toEqual({ title: 'Storage Observatory', stream: '' });
+    expect(formatSessionIdentity('no-branch')).toEqual({ title: 'No session', stream: '' });
+    expect(formatSessionIdentity('stream/os')).toEqual({ title: 'OS', stream: 'Stream' });
+    expect(formatSessionIdentity('tsk_unknown')).toEqual({ title: 'tsk_unknown', stream: '' });
   });
 
   it('maps sessions deterministically through a broad light/dark color preset ring', () => {

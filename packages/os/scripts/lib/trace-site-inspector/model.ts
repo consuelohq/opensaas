@@ -115,6 +115,38 @@ export function sessionDisplayName(
   return normalized.split('/').filter(Boolean).at(-1) || session;
 }
 
+export type SessionPresentation = { title: string; stream: string };
+
+function sessionTitle(slug: string): string {
+  const acronyms = new Set(['ai', 'api', 'ci', 'cli', 'id', 'mcp', 'os', 'qa', 'sdk', 'seo', 'ui', 'url', 'ux']);
+  const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+  return slug.split(/[-_/\s]+/).filter(Boolean).map((word, index) => {
+    const lower = word.toLowerCase();
+    if (acronyms.has(lower)) return lower.toUpperCase();
+    if (index > 0 && smallWords.has(lower)) return lower;
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }).join(' ');
+}
+
+/** Presentation only: never use this label as a routing, filter, or color key. */
+export function formatSessionIdentity(value: string): SessionPresentation {
+  if (!value || value === 'no-branch' || value === '(no branch)') return { title: 'No session', stream: '' };
+  const task = /^task\/([^/]+)\/(.+)$/.exec(value);
+  if (task) return { title: sessionTitle(task[2]), stream: sessionTitle(task[1]) };
+  const stream = /^stream\/(.+)$/.exec(value);
+  if (stream) return { title: sessionTitle(stream[1]), stream: 'Stream' };
+  // Absolute work-session paths are already shortened in the table. Apply the
+  // same rule to raw filter values, while leaving user-supplied names intact.
+  if (/^(?:\/|[A-Za-z]:[\\/])/.test(value)) {
+    return { title: value.replaceAll('\\', '/').split('/').filter(Boolean).at(-1) || value, stream: '' };
+  }
+  return { title: value, stream: '' };
+}
+
+export function sessionPresentation(row: TraceRecord | null | undefined): SessionPresentation {
+  return formatSessionIdentity(sessionDisplayName(row));
+}
+
 function sessionValue(value: unknown): string {
   const candidate = clean(value);
   if (!candidate || candidate === 'no-branch' || candidate === '(no branch)')

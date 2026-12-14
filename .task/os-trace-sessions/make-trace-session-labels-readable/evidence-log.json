@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "worktree_id": "task/os-trace-sessions/make-trace-session-labels-readable",
+  "events": [
+    {
+      "id": "93f118f8-8123-423c-986b-4bd9690e6202",
+      "occurred_at": "2026-12-01T02:51:16.342Z",
+      "type": "file.read",
+      "source": "task:fs",
+      "question": null,
+      "action": "read",
+      "file_path": "packages/os/definitely-missing.json",
+      "status": "observed",
+      "confidence_delta": 0.03,
+      "worktree_id": "task/os-trace-sessions/make-trace-session-labels-readable",
+      "details": {
+        "source": "task:fs",
+        "task_branch": "task/os-trace-sessions/make-trace-session-labels-readable"
+      }
+    }
+  ],
+  "hypotheses": [],
+  "updated_at": "2026-12-01T02:51:16.610Z"
+}
